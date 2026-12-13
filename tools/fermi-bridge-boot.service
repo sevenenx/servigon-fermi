@@ -1,0 +1,20 @@
+[Unit]
+Description=Fermi-Servigon GF108M Cold-Boot DEVINIT and Atomic DRM/KMS Bridge (fermi_bridge)
+Documentation=file:///usr/local/share/doc/servigon-fermi/BOOT_AUTOSTART.md
+After=local-fs.target systemd-udev-settle.service
+Before=display-manager.service
+ConditionPathExists=/sys/bus/pci/devices/0000:01:00.0/vendor
+ConditionPathExists=/usr/local/libexec/fermi-boot
+ConditionPathExists=/usr/local/libexec/fermi_bridge.ko
+ConditionPathExists=/var/lib/fermi-drv/gf108m_vbios.rom
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/fermi-boot
+TimeoutStartSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

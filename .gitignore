@@ -1,0 +1,30 @@
+# Build artifacts & compiled binaries
+dist/
+kmod/*.o
+kmod/*.ko
+kmod/*.mod
+kmod/*.mod.c
+kmod/.*.cmd
+kmod/.module-common.o
+kmod/Module.symvers
+kmod/modules.order
+
+# Runtime traces & local logs
+logs/
+*.log
+
+# Never commit dumped VBIOS ROMs or proprietary firmware
+*.rom
+*vbios*.bin
+*.fw
+
+# Python bytecode & editor clutter
+__pycache__/
+*.pyc
+*.pyo
+*.bak
+*.swp
+.DS_Store
+
+# Internal scratch notes
+PLAN_3B_3A.md

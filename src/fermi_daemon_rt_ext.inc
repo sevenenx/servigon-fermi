@@ -1,0 +1,88 @@
+; =============================================================================
+; fermi_daemon_rt_ext.inc - Upper 192M Linear + 32M Block-Linear + 16M ZETA MMU
+; Total mapped distinct DDR3 = 240M (BAR1) + 192M (Upper) + 32M (BL) + 16M (Z)
+;                            = 480 MiB of 512 MiB (leaving top 16M for VBIOS!)
+; =============================================================================
+
+FD_VRAM_LPT2      = 0x00158000               ; Ch0 PDE[7]: 128 MiB linear (0x38000000)
+FD_VRAM_LPT3      = 0x0015A000               ; Ch0 PDE[8]:  64 MiB linear (0x40000000)
+FD_VRAM_LPT_BL    = 0x0015C000               ; Ch0 PDE[9]:  32 MiB kind=0xFE (0x48000000)
+FD_VRAM_LPT_Z     = 0x0015E000               ; Ch0 PDE[10]: 16 MiB kind=0x7B (0x50000000)
+
+FD_VRAM_UPPER_P   = 0x10000000               ; 192 MiB upper linear DDR3
+FD_VRAM_BL_PHYS   = 0x1C000000               ;  32 MiB block-linear color/tex DDR3
+FD_VRAM_Z_PHYS    = 0x1E000000               ;  16 MiB block-linear Z32_FLOAT DDR3
+
+FD_VA_UPPER       = 0x38000000
+FD_VA_TILED_RT    = 0x48000000
+FD_VA_TILED_Z     = 0x50000000
+FD_VA_TILED_Z24S8 = 0x50800000
+
+GF100_KIND_BL_GEN = 0xFE                     ; Block-linear 32bpp RGBA8/R32F/DXT/Cube/MSAA
+GF100_KIND_Z32F   = 0x7B                     ; Block-linear Z32_FLOAT uncompressed ZETA
+GF100_KIND_Z24S8  = 0x11                     ; Block-linear Z24_UNORM_S8_UINT ZETA+Stencil
+
+; fd_map_upper_and_tiled() - programs Ch0 PDE[7..10] & 4 LPT tables (240 MiB ext)
+fd_map_upper_and_tiled:
+    ; PDE[7] = LPT2 (128 MiB linear @ 0x38000000 -> phys 0x10000000)
+    mov rdi, FD_VRAM_LPT2
+    call fermi_pde_encode_lpt
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD + 7*8
+    call pramin_wr64
+    mov rdi, FD_VRAM_LPT2
+    mov rsi, FD_VRAM_UPPER_P
+    xor edx, edx
+    mov ecx, 1024
+    xor r8d, r8d
+    call fd_fill_lpt_kind
+
+    ; PDE[8] = LPT3 (64 MiB linear @ 0x40000000 -> phys 0x18000000)
+    mov rdi, FD_VRAM_LPT3
+    call fermi_pde_encode_lpt
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD + 8*8
+    call pramin_wr64
+    mov rdi, FD_VRAM_LPT3
+    mov rsi, FD_VRAM_UPPER_P + 0x08000000
+    xor edx, edx
+    mov ecx, 512
+    xor r8d, r8d
+    call fd_fill_lpt_kind
+
+    ; PDE[9] = LPT_BL (32 MiB block-linear kind=0xFE @ 0x48000000 -> phys 0x1C000000)
+    mov rdi, FD_VRAM_LPT_BL
+    call fermi_pde_encode_lpt
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD + 9*8
+    call pramin_wr64
+    mov rdi, FD_VRAM_LPT_BL
+    mov rsi, FD_VRAM_BL_PHYS
+    xor edx, edx
+    mov ecx, 256
+    mov r8d, GF100_KIND_BL_GEN
+    call fd_fill_lpt_kind
+
+    ; PDE[10] = LPT_Z: 8 MiB Z32F (0x50000000, kind=0x7B) + 8 MiB Z24S8 (0x50800000, kind=0x11)
+    mov rdi, FD_VRAM_LPT_Z
+    call fermi_pde_encode_lpt
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD + 10*8
+    call pramin_wr64
+    mov rdi, FD_VRAM_LPT_Z
+    mov rsi, FD_VRAM_Z_PHYS
+    xor edx, edx
+    mov ecx, 64
+    mov r8d, GF100_KIND_Z32F
+    call fd_fill_lpt_kind
+    mov rdi, FD_VRAM_LPT_Z
+    mov rsi, FD_VRAM_Z_PHYS + 0x00800000
+    mov edx, 64
+    mov ecx, 64
+    mov r8d, GF100_KIND_Z24S8
+    call fd_fill_lpt_kind
+    ret

@@ -1,0 +1,13 @@
+make: Entering directory '.'
+fermi-probe (STRICT_RO) bar0=/sys/bus/pci/devices/0000:01:00.0/resource0
+pmc_boot0=0x0c1780a1 chipset=0x000000c1 (GF108/Fermi sm_21) stepping=0x000000a1
+pmc_enable=0xf813b1ff pmc_intr=0x00000000
+ptimer_ns=137620794715936 delta_ns=10496
+vram_mib=512 (raw=0x00000200)
+therm_c=67 (raw=0x00000043)
+ptop: gpcs=1 tpcs=2 fbps=1 total_vram_mib=512
+gpcpll: cfg=0x00010000 coeff=0x00003701 M=1 N=55 P=0
+pbus: bar0_win=0x00003fd0 bar1_blk=0x8003fda7 bar3_blk=0x8003fdf8
+pfifo: en=0x00000001 bar1_base=0x10000000 fecs_cpuctl=0x00000020
+mmio_writes=0
+make: Leaving directory '.'

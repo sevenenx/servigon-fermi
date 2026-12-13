@@ -1,0 +1,12 @@
+MIT License (SPDX-License-Identifier: MIT)
+
+The four Falcon microcode binaries in this directory:
+  - gf108_fecs_data.bin  (772 bytes,  from nvkm hubgf100.fuc3.h)
+  - gf108_fecs_code.bin  (3072 bytes, from nvkm hubgf100.fuc3.h)
+  - gf108_gpccs_data.bin (100 bytes,  from nvkm gpcgf100.fuc3.h)
+  - gf108_gpccs_code.bin (1792 bytes, from nvkm gpcgf100.fuc3.h)
+
+are extracted verbatim from the open-source Nouveau/envytools GF100 FUC
+context-switching microcode distributed in the Linux kernel under the MIT
+License (drivers/gpu/drm/nouveau/nvkm/engine/gr/fuc/hubgf100.fuc3.h and
+gpcgf100.fuc3.h). Zero proprietary NVIDIA firmware blobs are used.
