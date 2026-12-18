@@ -92,13 +92,17 @@ fd_parse_dma_req:
     jmp .set_lines
 .chk4k:
     test edx, 0xFFF
-    jnz .set_lines
+    jnz .chk1l
     cmp edx, 4096
-    jb .set_lines
+    jb .chk1l
     mov eax, 4096
     mov ecx, edx
     shr ecx, 12
     cmp ecx, 2047
+    ja .bad
+    jmp .set_lines
+.chk1l:
+    cmp eax, 65536
     ja .bad
 .set_lines:
     mov dword [dma_desc + M2MF_BYTES], eax

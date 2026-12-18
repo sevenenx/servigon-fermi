@@ -81,6 +81,7 @@ int fermi_write(fermi_ctx_t *ctx, uint64_t gpu_va, const void *src, size_t size)
     while (pos < size) {
         size_t chunk = size - pos;
         if (chunk > FERMI_STAGE_BYTES) chunk = FERMI_STAGE_BYTES;
+        if (chunk > 65536U && (chunk & 4095U)) chunk &= ~4095ULL;
         rc = _write_bar1(ctx, ctx->stage_va - FERMI_VA_BAR1_HEAP, p + pos, chunk);
         if (rc != 0) return rc;
         rc = fermi_dma_copy(ctx, ctx->stage_va, gpu_va + pos, chunk, 0, NULL);
@@ -100,6 +101,7 @@ int fermi_read(fermi_ctx_t *ctx, uint64_t gpu_va, void *dst, size_t size) {
     while (pos < size) {
         size_t chunk = size - pos;
         if (chunk > FERMI_STAGE_BYTES) chunk = FERMI_STAGE_BYTES;
+        if (chunk > 65536U && (chunk & 4095U)) chunk &= ~4095ULL;
         rc = fermi_dma_copy(ctx, gpu_va + pos, ctx->stage_va, chunk, 0, NULL);
         if (rc != 0) return rc;
         rc = _read_bar1(ctx, ctx->stage_va - FERMI_VA_BAR1_HEAP, p + pos, chunk);
