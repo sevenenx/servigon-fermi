@@ -123,6 +123,10 @@ macro nv_ipa_flat rD, off10
 end macro
 
 ; --- FP32 Subtract / Negate / Range Reduction (RRO.EX2) & 2D Hardware TEX ---
+macro nv_fadd_sat rD, rA, rB
+    dq 0x5000000000000020 or NV_PRED_PT or (((rD) and 63) shl 14) or (((rA) and 63) shl 20) or (((rB) and 63) shl 26)
+end macro
+
 macro nv_fsub rD, rA, rB
     dq 0x5000000000000100 or NV_PRED_PT or (((rD) and 63) shl 14) or (((rA) and 63) shl 20) or (((rB) and 63) shl 26)
 end macro

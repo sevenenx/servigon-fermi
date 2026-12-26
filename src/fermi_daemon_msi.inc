@@ -27,7 +27,7 @@ fd_wait_fence:
     test r15d, r15d
     jz .ok
     mov rbx, qword [bar1_ctx + BAR1_BASE]
-    mov ecx, 256
+    mov ecx, 3072
 .fast:
     cmp dword [rbx + FD_BAR1_TS_OFF + 16], r12d
     je .ok
@@ -76,6 +76,7 @@ fd_wait_fence:
     je .msi_lp
     dec r13d
     jnz .msi_lp
+    jmp .tmo
 .spin_uio:
     mov ecx, 200000000
 .poll:

@@ -2,6 +2,26 @@
 ; fermi_daemon_alloc_ext.inc - Multi-Client Code Allocator & fermi-smi Mem Info
 ; =============================================================================
 
+; fd_fill_rep_hdr(rdi=rep_buf, esi=status) - populates status, therm_c, mhz
+fd_fill_rep_hdr:
+    push rbx
+    push r12
+    mov rbx, rdi
+    mov r12d, esi
+    mov qword [rbx + 0], 0
+    mov qword [rbx + 8], 0
+    mov qword [rbx + 16], 0
+    mov qword [rbx + 24], 0
+    mov dword [rbx + FREP_STATUS], r12d
+    xor edi, edi
+    call fd_read_therm_cached
+    mov dword [rbx + FREP_THERM], eax
+    call clk_current_mhz
+    mov dword [rbx + FREP_MHZ], eax
+    pop r12
+    pop rbx
+    ret
+
 ; fd_op_code_alloc(edi=client_fd) -> eax (0=reply_ready, -1=eof)
 fd_op_code_alloc:
     push rbx
@@ -19,6 +39,7 @@ fd_op_code_alloc:
     call sock_read_all
     test rax, rax
     js .eof
+    call fd_drain_sync
     mov edi, FD_POOL_CODE
     mov rsi, r13
     mov edx, 256

@@ -2,6 +2,8 @@
 ; fermi_bare_gemm_data.inc - Kernels, MIT Falcon Blobs & State for bare-gemm
 ; =============================================================================
 include 'sm21_sass.inc'
+include 'fermi_pfifo_tbl.inc'
+include 'fermi_pgraph_tbl.inc'
 include 'sgemm_sm21.inc'
 include 'sgemm4x4_sm21.inc'
 include 'dgemm_sm21.inc'

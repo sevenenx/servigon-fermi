@@ -85,6 +85,7 @@ fd_poll_loop:
     test eax, eax
     jz .next_cli
     push rax
+    call fd_drain_sync
     mov edi, ebx
     call fd_free_client                      ; auto-reap VRAM & code on EOF/crash!
     mov eax, SYS_CLOSE

@@ -1,13 +1,18 @@
 PYTHON ?= PYTHONDONTWRITEBYTECODE=1 python3 -B
+LOC05 ?= $(shell command -v loc0.5 2>/dev/null || true)
 LOC4 ?= $(shell command -v loc4 2>/dev/null || true)
 HW_HELPER ?= /usr/local/libexec/fermi-hw
 
 .PHONY: all line-check build build-c build-kmod test test-gates test-v2 test-v21 test-v30 test-v40 silicon devinit-live bare-fence-live bare-compute-live bare-gemm-live bare-gemm-boost daemon-live bench-v05 bench-v06 hw-probe hw-status hw-dmesg hw-dump-vbios hw-pci-reset hw-uio-bind hw-uio-unbind hw-vfio-bind hw-vfio-unbind hw-bridge-load hw-bridge-unload
 
+-include Makefile.local
+
 all: build
 
 line-check:
-	@if [ -n "$(LOC4)" ] && [ -x "$(LOC4)" ]; then \
+	@if [ -n "$(LOC05)" ] && [ -x "$(LOC05)" ]; then \
+		$(LOC05) --check --limit 200 --summary -e asm,inc,c,h,py,sh .; \
+	elif [ -n "$(LOC4)" ] && [ -x "$(LOC4)" ]; then \
 		$(LOC4) --project-check . && $(LOC4) --check -e asm,inc,c,h,py,sh .; \
 	else \
 		$(PYTHON) -c "import sys; sys.path.insert(0,'tools'); from fermi_build_util import run_loc4; print(run_loc4())"; \

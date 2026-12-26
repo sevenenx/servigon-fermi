@@ -1,0 +1,177 @@
+; =============================================================================
+; fermi_core_defs.inc - Shared LP64 Offsets & Constants for libfermi.so Core
+; =============================================================================
+FIPC_MAGIC             = 0x46524D31
+FIPC_OP_INFO           = 1
+FIPC_OP_WR_VRAM        = 2
+FIPC_OP_RD_VRAM        = 3
+FIPC_OP_UP_CODE        = 4
+FIPC_OP_DMA_CPY        = 5
+FIPC_OP_LAUNCH         = 6
+FIPC_OP_BOOST          = 7
+FIPC_OP_LAUNCH_ASYNC   = 8
+FIPC_OP_DMA_ASYNC      = 9
+FIPC_OP_SYNC           = 10
+FIPC_OP_STATS          = 11
+FIPC_OP_PUSH_RAW       = 12
+FIPC_OP_ALLOC          = 13
+FIPC_OP_FREE           = 14
+FIPC_OP_CODE_ALLOC     = 15
+FIPC_OP_MEM_INFO       = 16
+FIPC_OP_DISP_RD        = 17
+FIPC_OP_DISP_WR        = 18
+FIPC_OP_DISP_AUX       = 19
+FIPC_OP_GTT_ALLOC      = 20
+FIPC_OP_GTT_FREE       = 21
+FIPC_OP_BRIDGE_INFO    = 22
+FIPC_OP_PUSH_RAW_ASYNC = 23
+FIPC_OP_SHUTDN         = 99
+FIPC_FLAG_NOREPLY      = 0x80000000
+
+FERMI_VA_BAR1_HEAP     = 0x28000000
+FERMI_BAR1_BYTES       = 0x0F000000
+FERMI_VA_TILED_RT      = 0x48000000
+FERMI_VA_TILED_Z       = 0x50000000
+FERMI_VA_TILED_Z24S8   = 0x50800000
+FERMI_VA_TILED_POOL    = 0x49000000
+FERMI_TILED_POOL_SZ    = 0x01000000
+FERMI_VA_GTT_BASE      = 0x60000000
+FERMI_GTT_BYTES        = 0x20000000
+FERMI_STAGE_BYTES      = 0x00400000
+FERMI_TXBUF_CAP        = 65536
+
+; Linux errnos
+EIO        = 5
+ENOMEM     = 12
+EINVAL     = 22
+EPIPE      = 32
+ENODATA    = 61
+EPROTO     = 71
+EBADMSG    = 74
+ECONNRESET = 104
+EINTR      = 4
+ENODEV     = 19
+
+; struct fermi_ctx (0x13860 = 0x10020 + 14400B reusable 3D pushbuf)
+OFF_FC_FD    = 0x00
+OFF_FC_STAGE = 0x08
+OFF_FC_TXLEN = 0x10
+OFF_FC_ASYNC = 0x18
+OFF_FC_TXBUF = 0x1C
+OFF_FC_PB    = 0x10020
+SZ_FCTX      = 0x13860
+
+; fipc_req_t (64B), fipc_rep_t (32B)
+REP_STATUS = 0
+REP_THERM  = 4
+REP_MHZ    = 8
+REP_AUX    = 12
+REP_Q0     = 16
+REP_Q1     = 24
+
+; fermi_3d_state_t (0x38)
+OFF_3D_W    = 0x00
+OFF_3D_H    = 0x04
+OFF_3D_P    = 0x08
+OFF_3D_FB   = 0x10
+OFF_3D_RTBL = 0x18
+OFF_3D_ZETA = 0x20
+OFF_3D_VP   = 0x28
+OFF_3D_FP   = 0x2C
+OFF_3D_NTIC = 0x30
+SZ_F3DST    = 0x38
+
+; fermi_3d_obj_t (0xC0)
+OFF_O_VVA  = 0x00
+OFF_O_VBY  = 0x08
+OFF_O_IVA  = 0x10
+OFF_O_IBY  = 0x18
+OFF_O_ICNT = 0x1C
+OFF_O_MVP  = 0x20
+OFF_O_MOD  = 0x60
+OFF_O_AMB  = 0xA0
+OFF_O_TEX  = 0xB4
+OFF_O_FLG  = 0xB8
+SZ_F3DOBJ  = 0xC0
+
+; fermi_3d_draw_t (0x60)
+OFF_D_VPO  = 0x20
+OFF_D_VPG  = 0x24
+OFF_D_FPO  = 0x28
+OFF_D_FPG  = 0x2C
+OFF_D_VPCB = 0x30
+OFF_D_VPW  = 0x38
+OFF_D_FPCB = 0x40
+OFF_D_FPW  = 0x48
+OFF_D_TEX  = 0x4C
+OFF_D_FLG  = 0x50
+OFF_D_VSTR = 0x54
+OFF_D_FVTX = 0x58
+OFF_D_VCNT = 0x5C
+SZ_F3DDRW  = 0x60
+
+; fermi_prime_t (0x88)
+OFF_PM_PKVA = 0x00
+OFF_PM_GTT  = 0x10
+OFF_PM_C1   = 0x50
+OFF_PM_C2   = 0x54
+OFF_PM_CX   = 0x58
+OFF_PM_RTW  = 0x5C
+OFF_PM_W    = 0x60
+OFF_PM_H    = 0x64
+OFF_PM_S2X  = 0x68
+OFF_PM_CUR  = 0x6C
+OFF_PM_PND  = 0x70
+OFF_PM_RDY  = 0x74
+OFF_PM_TGTT = 0x78
+OFF_PM_TMP  = 0x80
+SZ_FPRIME   = 0x88
+
+; fermi_adv_pass_t (0x88)
+OFF_AP_W     = 0x00
+OFF_AP_H     = 0x04
+OFF_AP_NRT   = 0x08
+OFF_AP_RTVA  = 0x10
+OFF_AP_RTFMT = 0x30
+OFF_AP_TM    = 0x40
+OFF_AP_MSAA  = 0x44
+OFF_AP_Z24   = 0x48
+OFF_AP_STEN  = 0x4C
+OFF_AP_SFNC  = 0x50
+OFF_AP_SREF  = 0x54
+OFF_AP_SMSK  = 0x58
+OFF_AP_SWMK  = 0x5C
+OFF_AP_SFL   = 0x60
+OFF_AP_SZF   = 0x64
+OFF_AP_SZP   = 0x68
+OFF_AP_CLR   = 0x6C
+OFF_AP_CMK   = 0x7C
+OFF_AP_CST   = 0x80
+SZ_ADVP      = 0x88
+
+; fermi_adv_draw_t (0x128)
+OFF_AD_TU   = 0x60
+OFF_AD_HTU  = 0x80
+OFF_AD_VUBO = 0x88
+OFF_AD_VUSZ = 0xA8
+OFF_AD_FUBO = 0xB8
+OFF_AD_FUSZ = 0xD8
+OFF_AD_DFNC = 0xE8
+OFF_AD_BEQR = 0xEC
+OFF_AD_PRIM = 0x104
+OFF_AD_INST = 0x108
+OFF_AD_VFMT = 0x10C
+OFF_AD_HVF  = 0x11C
+OFF_AD_FIDX = 0x120
+SZ_ADVD     = 0x128
+
+; 0x9197 hardware constants
+SUBCH_3D    = 1
+SUBCH_M2MF  = 2
+TILE_16GOB  = 0x40
+VA_CB0_VP   = 0x20140200
+VA_CB0_FP   = 0x20140300
+VA_TIC      = 0x20180000
+VA_TSC      = 0x20190000
+FERMI_RT_FMT_RGBA8 = 0xD5
+FERMI_TEX_DXT5     = 0x26

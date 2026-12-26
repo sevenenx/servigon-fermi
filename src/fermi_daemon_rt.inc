@@ -39,9 +39,12 @@ FD_BAR1_GP_OFF    = 0x00010000               ; GPFIFO ring in BAR1
 FD_BAR1_PB_OFF    = 0x00011000               ; 252 x 1 KiB PB ring slots in BAR1
 FD_BAR1_CODE_OFF  = 0x00100000               ; 256 KiB CODE in BAR1
 FD_BAR1_TS_OFF    = 0x00141000               ; PTIMER query slots in BAR1
-FD_BAR1_3DPB_OFF  = 0x001E0000               ; 16 KiB 3D pushbuffer in BAR1
+FD_BAR1_3DPB_OFF  = 0x001E0000               ; 128 KiB (8 x 16 KiB) 3D PB ring!
+FD_BAR1_GTT_SPT   = 0x00200000               ; 1 MiB BAR1 aperture -> FD_VRAM_GTT_SPT (0 PRAMIN race!)
 FD_BAR1_HEAP_OFF  = 0x01000000               ; 240 MiB contiguous WC heap in BAR1!
 FD_PB_SLOTS       = 252
+FD_3DPB_SLOTS     = 8
+FD_3DPB_STRIDE    = 16384
 
 ; fd_map_240m() - maps 2M SPT + 240M LPT (128 KiB huge pages) for Ch0 & BAR1
 fd_map_240m:
@@ -154,7 +157,7 @@ fd_map_240m:
 .b1_cd:
     xor rbx, rbx
 .b1_cd_lp:
-    cmp rbx, 228                             ; 0x100..0x1E3 covers CODE+CB0+TS+3D_PB!
+    cmp rbx, 256                             ; 0x100..0x1FF covers CODE+CB0+TS+128K 3D_PB ring!
     jae .b1_lpt
     mov rax, rbx
     shl rax, 12

@@ -2,7 +2,9 @@
 ; fermi_pgraph_init.inc - GF108 PGRAPH MMIO Primitives & Init-List Runner
 ; =============================================================================
 
-include 'fermi_pgraph_tbl.inc'
+BC_VA_PAGEPOOL = 0x20080000                  ; 32 KiB pagepool
+BC_VA_BUNDLE   = 0x20090000                  ; 6 KiB bundle circular buffer
+BC_VA_ATTRIB   = 0x200A0000                  ; 128 KiB attrib circular buffer
 
 NV_PMC_UNK260          = 0x00000260
 NV_PGRAPH_FIFO_CTL     = 0x00400500

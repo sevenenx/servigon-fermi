@@ -34,25 +34,11 @@ def _check_no_rwx(elf: Path) -> None:
 
 
 def build_viewer() -> Path:
-    gen = Path('/tmp/fermi_wl_gen')
-    gen.mkdir(parents=True, exist_ok=True)
-    xdg_h = gen / 'xdg-shell-client-protocol.h'
-    xdg_c = gen / 'xdg-shell-client-protocol.c'
-    xdg_o = gen / 'xdg-shell-client-protocol.o'
-    _run(['wayland-scanner', 'client-header', XDG_XML, str(xdg_h)])
-    _run(['wayland-scanner', 'private-code', XDG_XML, str(xdg_c)])
-    _run(['gcc', '-O2', '-c', str(xdg_c), '-o', str(xdg_o)])
-
+    from build_c_stack import build_all
+    build_all()
     viewer = DIST / 'fermi-viewer'
-    _run([
-        'gcc', '-O2', '-Wall', '-Wextra', '-Werror', f'-I{INC}', f'-I{CSRC}', f'-I{gen}',
-        str(CSRC / 'fermi_viewer.c'), str(CSRC / 'fermi_viewer_wl.c'),
-        str(CSRC / 'fermi_viewer_x11.c'), str(xdg_o),
-        f'-L{DIST}', f'-Wl,-rpath,{DIST}', '-Wl,-z,noexecstack',
-        '-lfermi', '-lwayland-client', '-lX11', '-lXext', '-lm', '-o', str(viewer),
-    ])
     _check_no_rwx(viewer)
-    print(f'[PASS] Built {viewer.name} (Wayland wl_shm + X11 XShm, -Werror, 0 RWX)')
+    print(f'[PASS] Built 100% pure FASM2 {viewer.name} (Wayland wl_shm + X11 XShm, 0 RWX)')
     return viewer
 
 

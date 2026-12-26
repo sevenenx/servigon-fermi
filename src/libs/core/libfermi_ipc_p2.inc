@@ -1,0 +1,183 @@
+; libfermi_ipc_p2.inc - fermi_rpc_noreply, fermi_rpc, fermi_open, fermi_close
+
+; int fermi_rpc_noreply(ctx, op, args, payload, plen)
+pfunc fermi_rpc_noreply
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 104                ; [rsp]=req(64B), [rsp+64]=iov[2](32B)
+    mov rbx, rdi                ; ctx
+    mov r12, rcx                ; payload
+    mov r13, r8                 ; plen
+    ; Build req at [rsp]
+    mov rdi, rsp
+    xor eax, eax
+    mov ecx, 8
+    rep stosq
+    mov dword [rsp], FIPC_MAGIC
+    or esi, FIPC_FLAG_NOREPLY
+    mov [rsp + 4], esi
+    test rdx, rdx
+    jz .chk_fit
+    lea rdi, [rsp + 8]
+    mov rsi, rdx
+    mov ecx, 10
+    rep movsd
+.chk_fit:
+    lea r14, [r13 + 64]         ; need = 64 + plen
+    cmp r14, FERMI_TXBUF_CAP
+    jbe .buf_path
+    mov rdi, rbx
+    call fermi_flush_tx
+    test eax, eax
+    jnz .ret
+    mov [rsp + 64], rsp
+    mov qword [rsp + 72], 64
+    mov [rsp + 80], r12
+    mov [rsp + 88], r13
+    mov edx, 1
+    mov ecx, 2
+    test r13, r13
+    cmovnz edx, ecx
+    mov edi, [rbx + OFF_FC_FD]
+    lea rsi, [rsp + 64]
+    call writev_all
+    jmp .ret
+.buf_path:
+    mov rax, [rbx + OFF_FC_TXLEN]
+    add rax, r14
+    cmp rax, FERMI_TXBUF_CAP
+    jbe .append
+    mov rdi, rbx
+    call fermi_flush_tx
+    test eax, eax
+    jnz .ret
+.append:
+    mov rax, [rbx + OFF_FC_TXLEN]
+    lea rdi, [rbx + OFF_FC_TXBUF + rax]
+    mov rsi, rsp
+    mov ecx, 8
+    rep movsq
+    add rax, 64
+    test r12, r12
+    jz .set_len
+    test r13, r13
+    jz .set_len
+    push rax
+    lea rdi, [rbx + OFF_FC_TXBUF + rax]
+    mov rsi, r12
+    mov rdx, r13
+    call PLT.memcpy
+    pop rax
+    add rax, r13
+.set_len:
+    mov [rbx + OFF_FC_TXLEN], rax
+    mov dword [rbx + OFF_FC_ASYNC], 1
+    xor eax, eax
+.ret:
+    add rsp, 104
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pret
+pendfunc fermi_rpc_noreply
+
+; int fermi_rpc(ctx, op, args, payload, plen, rep)
+pfunc fermi_rpc
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 152                ; [rsp]=req(64B), [rsp+64]=iov[3](48B), [rsp+112]=tmp_rep(32B)
+    mov rbx, rdi                ; ctx
+    mov r12d, esi               ; op
+    mov r13, rcx                ; payload
+    mov r14, r8                 ; plen
+    mov r15, r9                 ; rep
+    mov rdi, rsp
+    xor eax, eax
+    mov ecx, 8
+    rep stosq
+    mov dword [rsp], FIPC_MAGIC
+    mov [rsp + 4], r12d
+    test rdx, rdx
+    jz .iov_build
+    lea rdi, [rsp + 8]
+    mov rsi, rdx
+    mov ecx, 10
+    rep movsd
+.iov_build:
+    xor edx, edx                ; niov = 0
+    mov rax, [rbx + OFF_FC_TXLEN]
+    test rax, rax
+    jz .add_req
+    lea rcx, [rbx + OFF_FC_TXBUF]
+    mov [rsp + 64], rcx
+    mov [rsp + 72], rax
+    mov qword [rbx + OFF_FC_TXLEN], 0
+    inc edx
+.add_req:
+    mov eax, edx
+    shl rax, 4
+    mov [rsp + 64 + rax], rsp
+    mov qword [rsp + 72 + rax], 64
+    inc edx
+    test r13, r13
+    jz .do_wv
+    test r14, r14
+    jz .do_wv
+    mov eax, edx
+    shl rax, 4
+    mov [rsp + 64 + rax], r13
+    mov [rsp + 72 + rax], r14
+    inc edx
+.do_wv:
+    mov edi, [rbx + OFF_FC_FD]
+    lea rsi, [rsp + 64]
+    call writev_all
+    test eax, eax
+    jnz .ret
+    lea rsi, [rsp + 112]
+    test r15, r15
+    cmovnz rsi, r15
+    mov r15, rsi                ; dst
+    mov edi, [rbx + OFF_FC_FD]
+    mov edx, 32
+    call fermi_sock_read
+    test eax, eax
+    jnz .ret
+    cmp r12d, FIPC_OP_SYNC
+    je .clr_a
+    cmp r12d, FIPC_OP_PUSH_RAW
+    je .clr_a
+    cmp r12d, FIPC_OP_LAUNCH
+    je .clr_a
+    cmp r12d, FIPC_OP_DMA_CPY
+    jne .ret_st
+.clr_a:
+    mov dword [rbx + OFF_FC_ASYNC], 0
+.ret_st:
+    mov eax, [r15 + REP_STATUS]
+.ret:
+    add rsp, 152
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pret
+pendfunc fermi_rpc
+
+pfunc fermi_open
+    push rbx
+    push r12
+    sub rsp, 120                ; [rsp]=sockaddr_un(110B)
+    mov rbx, rdi
+    test rbx, rbx
+    jnz .mk
+    lea rbx, [k_def_sock]
+
+include 'libfermi_ipc_p2_s2.inc'

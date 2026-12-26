@@ -32,6 +32,7 @@ fd_drain_sync:
     test eax, eax
     js .tmo
     mov dword [fd_async_cnt], 0
+    mov dword [fd_3d_async], 0
     mov rcx, qword [bar1_ctx + BAR1_BASE]
     mov rax, qword [rcx + FD_BAR1_TS_OFF + 24]
     sub rax, qword [rcx + FD_BAR1_TS_OFF + 8]
@@ -44,6 +45,7 @@ fd_drain_sync:
     jmp .out
 .tmo:
     mov dword [fd_async_cnt], 0
+    mov dword [fd_3d_async], 0
     mov rax, -1
     xor edx, edx
 .out:

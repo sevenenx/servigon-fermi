@@ -174,9 +174,12 @@ clk_restore_safe:
     call pgraph_mask32
     mov esi, dword [clk_saved_vid]
     cmp esi, GF108_VID_MIN
-    jb .done
+    jb .use_bal
     cmp esi, GF108_VID_MAX
-    ja .done
+    jbe .set_vid
+.use_bal:
+    mov esi, GF108_VID_BALANCED
+.set_vid:
     mov rdi, rbx
     mov edx, r12d
     call clk_set_vid_atomic

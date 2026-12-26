@@ -28,6 +28,13 @@ def _find_fasm2() -> Path:
 FASM2 = _find_fasm2()
 
 
+def _find_loc05() -> str | None:
+    for cand in (os.environ.get('LOC05'), shutil.which('loc0.5')):
+        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
 def _find_loc4() -> str | None:
     env = os.environ.get('LOC4')
     if env and os.path.isfile(env):
@@ -41,6 +48,14 @@ def _find_loc4() -> str | None:
 
 
 def run_loc4(root: Path = DRV_ROOT, limit: int = 200) -> str:
+    loc05 = _find_loc05()
+    if loc05:
+        res = subprocess.run([loc05, '--check', '--limit', str(limit), '--summary',
+                              '-e', 'asm,inc,c,h,py,sh', str(root)],
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f'loc0.5 failed (rc={res.returncode}):\n{res.stdout}\n{res.stderr}')
+        return res.stdout.strip()
     loc4 = _find_loc4()
     if loc4:
         res = subprocess.run([loc4, '--project-check', str(root)], capture_output=True, text=True)

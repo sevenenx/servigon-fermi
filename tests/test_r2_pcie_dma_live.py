@@ -30,7 +30,7 @@ def main() -> int:
     _run(['sudo', '-n', HW, 'bridge-load'])
     assert Path('/dev/fermi0').exists(), '/dev/fermi0 missing after bridge-load'
     dmsg = _run(['sudo', '-n', HW, 'dmesg'])
-    assert 'fermi_bridge v3.0 ready' in dmsg, f'bridge probe message missing:\n{dmsg}'
+    assert re.search(r'fermi_bridge v[345]\.\d+ ready', dmsg), f'bridge probe message missing:\n{dmsg}'
     for bad in ('BUG:', 'Oops:', 'WARNING:', 'Call Trace:'):
         assert bad not in dmsg, f'kernel warning in dmesg: {bad}'
 

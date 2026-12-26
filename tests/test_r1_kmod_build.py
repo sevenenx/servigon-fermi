@@ -44,8 +44,59 @@ def run(cmd, cwd=ROOT):
     return r.stdout
 
 
+def check_fasm2_ring0_abi():
+    """Guard against [rbp-N] saved-reg clobbers, stack underflow & u16 DRM timing over-reads."""
+    u16_dm = re.compile(r"\bOFF_DM_(HDISP|VDISP|HTOT|VTOT|HSS|HSE|HBE|VSS|VSE|VBE)\b")
+    for fn in sorted(os.listdir(KMOD)):
+        if not fn.startswith("fermi_bridge_") or not fn.endswith(".asm"):
+            continue
+        lines = []
+        for ln, raw in enumerate(open(os.path.join(KMOD, fn), encoding="utf-8"), 1):
+            m = re.match(r"\s*include\s+'(fermi_bridge_[^']+)'", raw)
+            if m and m.group(1) != "fermi_bridge_defs.inc":
+                inc = os.path.join(KMOD, m.group(1))
+                lines.extend((m.group(1), i, r) for i, r in enumerate(open(inc, encoding="utf-8"), 1))
+            else:
+                lines.append((fn, ln, raw))
+        in_fn, pushes, sub_rsp, prol = None, 0, 0, False
+        for f, ln, raw in lines:
+            s = raw.split(";")[0].strip()
+            if not s:
+                continue
+            if u16_dm.search(s) and "word" not in s.lower():
+                raise AssertionError(f"u16 DRM field over-read at {f}:{ln}: {s}")
+            mf = re.match(r"(?:kfunc|klfunc)\s+(\w+)", s)
+            if mf:
+                in_fn, pushes, sub_rsp, prol = mf.group(1), 0, 0, True
+                continue
+            if re.match(r"kendfunc\b", s):
+                in_fn = None
+                continue
+            if not in_fn:
+                continue
+            if prol and re.match(r"push\s+(rbx|r12|r13|r14|r15)\b", s):
+                pushes += 1
+                continue
+            ms = re.match(r"sub\s+rsp,\s*(\d+)\b", s) if prol else None
+            if ms:
+                sub_rsp, prol = int(ms.group(1)), False
+                continue
+            prol = False
+            op = s.split()[0].lower()
+            if op == "lea":
+                continue
+            for mm in re.finditer(r"(?:(byte|word|dword|qword)\s+)?\[rbp\s*-\s*(\d+)(?:\s*\+\s*(\d+))?[^\]]*\]", s):
+                eff = int(mm.group(2)) - (int(mm.group(3)) if mm.group(3) else 0)
+                w = {"byte": 1, "word": 2, "dword": 4, "qword": 8}.get(mm.group(1), 8 if re.search(r"\b(r[a-d]x|r[sd]i|r8|r9|r1[0-5])\b", s) else (1 if re.search(r"\b([a-d]l|r\d+b)\b", s) else 4))
+                if -eff + w - 1 >= -pushes * 8:
+                    raise AssertionError(f"ABI_SAVED_SLOT_CLOBBER at {f}:{ln} {in_fn}: {s}")
+                if -eff < -(pushes * 8 + sub_rsp):
+                    raise AssertionError(f"STACK_FRAME_UNDERFLOW at {f}:{ln} {in_fn}: {s}")
+
+
 def main():
     rel = platform.release()
+    check_fasm2_ring0_abi()
     run(["make", "-C", KMOD, "clean", "all"])
     assert os.path.isfile(KO) and os.path.getsize(KO) > 4096, "fermi_bridge.ko missing"
 
@@ -59,6 +110,10 @@ def main():
         if line.startswith("depends:"):
             deps = line.split(":", 1)[1].strip()
             assert deps == "", f"unexpected module deps: {deps}"
+
+    # Verify zero R_X86_64_NONE (dropped/zeroed relocations from NOBITS .data/.rodata!)
+    relas = run(["readelf", "-rW", KO])
+    assert "R_X86_64_NONE" not in relas, "FATAL: R_X86_64_NONE detected in fermi_bridge.ko (dropped struct reloc!)"
 
     # Verify symbol hygiene: zero nouveau/i915/ttm references (only built-in vmlinux DRM/KMS helpers allowed)
     syms = run(["nm", "-u", KO])
@@ -75,18 +130,20 @@ def main():
         abi_out = run([exe]).strip()
         assert abi_out.startswith("ABI_OK"), abi_out
 
-    # Hard static safety ban: ZERO BAR3 / GPU-MMU TLB code anywhere in kmod/ or compiled .ko!
+    # Hard static safety ban: ZERO BAR3 / GPU-MMU TLB + 0 .c files (100% pure FASM2 Ring-0!)
     assert not os.path.exists(os.path.join(KMOD, "fermi_bridge_bar3.c")), "Obsolete BAR3 file must stay deleted"
+    c_files = [fn for fn in sorted(os.listdir(KMOD)) if fn.endswith(".c")]
+    assert not c_files, f"kmod/ must be 100% pure FASM2 (0 .c files), found: {c_files}"
     banned_re = re.compile(
         r"(?i)\bbar3\w*|resource3|pci_iomap_wc_range|0x0*1714\b|0x0*100c(80|b8|bc)\b|"
         r"nv_mmu_pdb|nv_mmu_ctrl|0x80000006\b"
     )
     for fn in sorted(os.listdir(KMOD)):
-        if not fn.endswith((".c", ".h")):
+        if not fn.endswith((".asm", ".inc", ".h")):
             continue
         raw = open(os.path.join(KMOD, fn), encoding="utf-8").read()
         code = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
-        code = re.sub(r"//.*", "", code)
+        code = re.sub(r"//.*|;.*", "", code)
         m = banned_re.search(code)
         assert not m, f"FORBIDDEN BAR3/MMU token {m.group(0)!r} in {fn}"
     assert "pci_iomap_wc" not in syms.lower(), "Forbidden pci_iomap_wc* symbol in fermi_bridge.ko"
@@ -103,7 +160,7 @@ def main():
     assert "ExecStart=/usr/local/libexec/fermi-boot" in unit_txt, "systemd unit ExecStart mismatch"
 
     # Verify helper shell scripts syntax, hw_trace.py syntax & strict Loc4 <= 200
-    for sh in ("tools/fermi_hw.sh", "tools/fermi_boot.sh", "tools/install_hw_helper.sh"):
+    for sh in ("tools/fermi_hw.sh", "tools/fermi_boot.sh", "tools/fermi_logbook.sh", "tools/install_hw_helper.sh", "tools/install_grub_failsafe.sh"):
         run(["bash", "-n", os.path.join(ROOT, sh)])
     hw_trace_py = os.path.join(ROOT, "tools", "hw_trace.py")
     assert os.path.isfile(hw_trace_py), "Missing tools/hw_trace.py"

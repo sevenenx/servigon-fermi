@@ -5,10 +5,12 @@ sys.dont_write_bytecode = True
 import json
 import subprocess
 from pathlib import Path
+from fasm2_pic_build import build_fasm2_so, build_fasm2_exe
 
 DRV_ROOT = Path(__file__).resolve().parent.parent
 DIST = DRV_ROOT / 'dist'
 CSRC = DRV_ROOT / 'csrc'
+LIBS = DRV_ROOT / 'src' / 'libs'
 INC = DRV_ROOT / 'include'
 XDG_XML = '/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml'
 CFLAGS = ['-O2', '-Wall', '-Wextra', '-Werror', f'-I{INC}', f'-I{CSRC}', f'-DFERMI_DEFAULT_DIST_DIR="{DIST}"']
@@ -39,40 +41,33 @@ def build_all() -> list[Path]:
     DROPIN.mkdir(parents=True, exist_ok=True)
     built: list[Path] = []
 
-    # 1. Core libfermi.so (+ custom 3D + display IPC + SPIR-V/GLSL->sm_21 shader compiler v3)
+    # 1. Core libfermi.so (100% Pure FASM2 Core + 100% Pure FASM2 Shader Compiler v5 — 0 C!)
     libfermi = DIST / 'libfermi.so'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS,
-          str(CSRC / 'libfermi_ipc.c'), str(CSRC / 'libfermi_vram.c'),
-          str(CSRC / 'libfermi_3d.c'), str(CSRC / 'libfermi_3d_ext.c'),
-          str(CSRC / 'libfermi_tex_adv.c'), str(CSRC / 'libfermi_3d_adv.c'),
-          str(CSRC / 'libfermi_disp.c'), str(CSRC / 'libfermi_gtt.c'),
-          str(CSRC / 'libfermi_prime.c'),
-          str(CSRC / 'fermi_glsl_lex.c'), str(CSRC / 'fermi_glsl_builtin.c'),
-          str(CSRC / 'fermi_glsl_expr.c'), str(CSRC / 'fermi_glsl_stmt.c'),
-          str(CSRC / 'fermi_glsl_cfg.c'),
-          str(CSRC / 'fermi_glsl_v5_math.c'), str(CSRC / 'fermi_glsl_v5_lang.c'),
-          str(CSRC / 'fermi_glsl_v5_stages.c'),
-          str(CSRC / 'vk_spirv_sm21.c'), str(CSRC / 'vk_spirv_gfx.c'),
-          *LDFLAGS_NOEXEC, '-o', str(libfermi)])
+    core_asms = [LIBS / 'core' / f'libfermi_{m}.asm' for m in
+                 ('ipc', 'vram', '3d', '3d_ext', 'tex_adv', '3d_adv', 'disp', 'gtt', 'prime')]
+    sc_asms = [LIBS / 'sc' / f'{m}.asm' for m in (
+        'fermi_glsl_lex', 'fermi_glsl_builtin', 'fermi_glsl_expr',
+        'fermi_glsl_stmt', 'fermi_glsl_cfg', 'fermi_glsl_v5_math',
+        'fermi_glsl_v5_lang', 'fermi_glsl_v5_stages',
+        'vk_spirv_sm21', 'vk_spirv_gfx')]
+    build_fasm2_so(libfermi, core_asms + sc_asms, ['-lm'],
+                   include_dirs=[LIBS / 'core', LIBS / 'sc'])
     built.append(libfermi)
 
     libcuda = DROPIN / 'libcuda.so.1'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS,
-          str(CSRC / 'libcuda_fermi.c'), str(CSRC / 'libcuda_ext.c'),
-          '-Wl,-soname,libcuda.so.1', f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-          *LDFLAGS_NOEXEC, '-lfermi', '-o', str(libcuda)])
+    build_fasm2_so(libcuda, [LIBS / 'libcuda_fermi.asm', LIBS / 'libcuda_ext.asm'],
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi'], soname='libcuda.so.1')
     _symlink(DROPIN / 'libcuda.so', 'libcuda.so.1')
     _symlink(DIST / 'libcuda_fermi.so', 'dropin/libcuda.so.1')
     built.append(libcuda)
 
-    # 2. Khronos Vulkan 1.1+ WSI ICD + manifest + OpenGL ES 2.0 / EGL 1.4
+    # 2. 100% Pure FASM2 Khronos Vulkan 1.1+ WSI ICD + manifest + OpenGL ES 2.0 / EGL 1.4
     libvk = DIST / 'libvulkan_fermi.so'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS,
-          str(CSRC / 'vk_fermi_core.c'), str(CSRC / 'vk_fermi_mem.c'),
-          str(CSRC / 'vk_fermi_game.c'), str(CSRC / 'vk_fermi_dxvk.c'),
-          str(CSRC / 'vk_fermi_cmd.c'), str(CSRC / 'vk_fermi_wsi.c'),
-          f'-L{DIST}', f'-Wl,-rpath,{DIST}', *LDFLAGS_NOEXEC,
-          '-lfermi', '-lwayland-client', '-lX11', '-lXext', '-o', str(libvk)])
+    vk_asms = [LIBS / 'vk' / f'vk_fermi_{m}.asm' for m in
+               ('core', 'mem', 'game', 'dxvk', 'cmd', 'wsi')]
+    build_fasm2_so(libvk, vk_asms,
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}', '-lfermi', '-lwayland-client', '-lX11', '-lXext'],
+                   include_dirs=[LIBS / 'vk'])
     built.append(libvk)
 
     (DIST / 'fermi_icd.json').write_text(json.dumps({
@@ -81,35 +76,35 @@ def build_all() -> list[Path]:
     }, indent=2) + '\n')
 
     libegl = DROPIN / 'libEGL.so.1'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS, str(CSRC / 'libegl_fermi.c'), str(CSRC / 'libegl_gbm_ext.c'),
-          '-Wl,-soname,libEGL.so.1', f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-          *LDFLAGS_NOEXEC, '-lfermi', '-lX11', '-lXext', '-lwayland-client', '-ldl', '-o', str(libegl)])
+    build_fasm2_so(libegl, [LIBS / 'egl' / 'libegl_fermi.asm', LIBS / 'egl' / 'libegl_gbm_ext.asm'],
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-lX11', '-lXext',
+                    '-lwayland-client', '-ldl'], soname='libEGL.so.1', include_dirs=[LIBS / 'egl'])
     _symlink(DROPIN / 'libEGL.so', 'libEGL.so.1')
     _symlink(DIST / 'libEGL_fermi.so', 'dropin/libEGL.so.1')
     built.append(libegl)
 
     libgl = DROPIN / 'libGLESv2.so.2'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS,
-          str(CSRC / 'libgles2_fermi.c'), str(CSRC / 'libgles2_prog.c'), str(CSRC / 'libgles2_draw.c'),
-          '-Wl,-soname,libGLESv2.so.2', f'-L{DIST}', f'-L{DROPIN}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-          *LDFLAGS_NOEXEC, '-lfermi', '-lEGL', '-lm', '-o', str(libgl)])
+    build_fasm2_so(libgl, [LIBS / 'gles2' / 'libgles2_fermi.asm', LIBS / 'gles2' / 'libgles2_prog.asm',
+                           LIBS / 'gles2' / 'libgles2_draw.asm'],
+                   [f'-L{DIST}', f'-L{DROPIN}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-lEGL'],
+                   soname='libGLESv2.so.2', include_dirs=[LIBS / 'gles2'])
     _symlink(DROPIN / 'libGLESv2.so', 'libGLESv2.so.2')
     _symlink(DIST / 'libGLESv2_fermi.so', 'dropin/libGLESv2.so.2')
     built.append(libgl)
 
     libgl_desk = DROPIN / 'libGL.so.1'
-    _run(['gcc', '-fPIC', '-shared', *CFLAGS,
-          str(CSRC / 'libglx_fermi.c'), str(CSRC / 'libgl_ffp.c'), str(CSRC / 'libgl_imm.c'),
-          str(CSRC / 'libgl_core33.c'), str(CSRC / 'libgl_prog33.c'), str(CSRC / 'libgl_fbo33.c'),
-          str(CSRC / 'libgl_core45.c'),
-          '-Wl,-soname,libGL.so.1', f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-          *LDFLAGS_NOEXEC, '-lfermi', '-lX11', '-lXext', '-ldl', '-lm', '-o', str(libgl_desk)])
+    gl_asms = [LIBS / 'gl' / f'libgl{s}.asm' for s in
+               ('x_fermi', '_ffp', '_imm', '_core33', '_prog33', '_fbo33', '_core45')]
+    build_fasm2_so(libgl_desk, gl_asms,
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-lX11', '-lXext', '-ldl', '-lm'],
+                   soname='libGL.so.1', include_dirs=[LIBS / 'gl'])
     _symlink(DROPIN / 'libGL.so', 'libGL.so.1')
     built.append(libgl_desk)
 
-    # 3. Native C benchmarks & API verification binaries
+    # 3. Pure FASM2 fermi-smi + Native C verification harnesses
+    built.append(build_fasm2_exe(DIST / 'fermi-smi', [LIBS / 'fermi_smi.asm'],
+                                 [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi']))
     for name, src, libs in [
-        ('fermi-smi', 'fermi_smi.c', ['-lfermi']),
         ('fermi_turbo_bench', 'fermi_turbo_bench.c', ['-lfermi', '-lcuda_fermi', '-ldl', '-lm']),
         ('m2_shader_test', 'm2_shader_test.c', ['-lfermi', '-lm']),
         ('d4_shader_cfg_test', 'd4_shader_cfg_test.c', ['-lfermi', '-lm']),
@@ -141,26 +136,27 @@ def build_all() -> list[Path]:
     built.append(gl33demo)
 
     fdisp = DIST / 'fermi-display'
-    _run(['gcc', *CFLAGS, str(CSRC / 'fermi_display.c'), str(CSRC / 'fermi_disp_dcb.c'),
-          str(CSRC / 'fermi_disp_aux.c'), str(CSRC / 'fermi_disp_dp.c'), str(CSRC / 'fermi_disp_evo.c'),
-          f'-L{DIST}', f'-Wl,-rpath,{DIST}', *LDFLAGS_NOEXEC, '-lfermi', '-o', str(fdisp)])
+    disp_asms = [LIBS / 'apps' / f'fermi_{m}.asm' for m in
+                 ('display', 'disp_dcb', 'disp_aux', 'disp_dp', 'disp_evo')]
+    build_fasm2_exe(fdisp, disp_asms, [f'-L{DIST}', f'-Wl,-rpath,{DIST}', '-lfermi'],
+                    include_dirs=[LIBS / 'apps'])
     built.append(fdisp)
 
-    # 4. Real-Time Wayland wl_shm + X11 XShm 3D Presenter (fermi-viewer)
+    # 4. Real-Time Wayland wl_shm + X11 XShm 3D Presenter (100% Pure FASM2 fermi-viewer!)
+    viewer = DIST / 'fermi-viewer'
+    viewer_asms = [LIBS / 'apps' / f'fermi_viewer{s}.asm' for s in ('', '_wl', '_x11')]
+    build_fasm2_exe(viewer, viewer_asms,
+                    [f'-L{DIST}', f'-Wl,-rpath,{DIST}', '-lfermi', '-lwayland-client', '-lX11', '-lXext', '-lm'],
+                    include_dirs=[LIBS / 'apps'])
+    built.append(viewer)
+
+    # Wayland xdg-shell protocol object ONLY for unmodified C drop-in test harnesses (vkcube_wsi, vk_game_demo, k5)
     gen = Path('/tmp/fermi_wl_gen')
     gen.mkdir(parents=True, exist_ok=True)
     xdg_h, xdg_c, xdg_o = gen / 'xdg-shell-client-protocol.h', gen / 'xdg-shell-client-protocol.c', gen / 'xdg-shell-client-protocol.o'
     _run(['wayland-scanner', 'client-header', XDG_XML, str(xdg_h)])
     _run(['wayland-scanner', 'private-code', XDG_XML, str(xdg_c)])
     _run(['gcc', '-O2', '-c', str(xdg_c), '-o', str(xdg_o)])
-
-    viewer = DIST / 'fermi-viewer'
-    _run(['gcc', *CFLAGS, f'-I{gen}',
-          str(CSRC / 'fermi_viewer.c'), str(CSRC / 'fermi_viewer_wl.c'),
-          str(CSRC / 'fermi_viewer_x11.c'), str(xdg_o),
-          f'-L{DIST}', f'-Wl,-rpath,{DIST}', *LDFLAGS_NOEXEC,
-          '-lfermi', '-lwayland-client', '-lX11', '-lXext', '-lm', '-o', str(viewer)])
-    built.append(viewer)
 
     vkcube = DIST / 'vkcube_wsi'
     _run(['gcc', *CFLAGS, f'-I{gen}',
@@ -179,7 +175,7 @@ def build_all() -> list[Path]:
 
     for elf in built:
         _check_no_rwx(elf)
-    print(f'[fermi_c_stack] Built {len(built)} native C libraries/binaries (-Werror, 0 RWX) -> {DIST}')
+    print(f'[fermi_stack] Built {len(built)} targets (100% Pure FASM2 driver stack + C drop-in test harnesses, 0 RWX) -> {DIST}')
     return built
 
 

@@ -77,7 +77,7 @@ fd_parse_dma_req:
     pop rax
     mov qword [dma_desc + M2MF_SRC_VA], rax
     mov qword [dma_desc + M2MF_DST_VA], rcx
-    ; 64 KiB lines when >= 64K & aligned (up to 127 MiB), 4K lines, else 1 line
+    ; 64 KiB / 4 KiB / 512 B lines (supports 1080p NV12 UV = 1,036,800 = 512*2025!)
     mov eax, edx
     mov ecx, 1
     test edx, 0xFFFF
@@ -92,13 +92,24 @@ fd_parse_dma_req:
     jmp .set_lines
 .chk4k:
     test edx, 0xFFF
-    jnz .chk1l
+    jnz .chk512
     cmp edx, 4096
-    jb .chk1l
+    jb .chk512
     mov eax, 4096
     mov ecx, edx
     shr ecx, 12
-    cmp ecx, 2047
+    cmp ecx, 65535
+    ja .bad
+    jmp .set_lines
+.chk512:
+    test edx, 0x1FF
+    jnz .chk1l
+    cmp edx, 512
+    jb .chk1l
+    mov eax, 512
+    mov ecx, edx
+    shr ecx, 9
+    cmp ecx, 65535
     ja .bad
     jmp .set_lines
 .chk1l:

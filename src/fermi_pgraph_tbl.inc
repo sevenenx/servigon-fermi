@@ -2,10 +2,6 @@
 ; fermi_pgraph_tbl.inc - GF108 Static PGRAPH & GRCTX Register Pair Tables
 ; =============================================================================
 
-BC_VA_PAGEPOOL = 0x20080000                  ; 32 KiB pagepool
-BC_VA_BUNDLE   = 0x20090000                  ; 6 KiB bundle circular buffer
-BC_VA_ATTRIB   = 0x200A0000                  ; 128 KiB attrib circular buffer
-
 align 4
 pgraph_pre_tbl:
     dd 0x4188A4, 0x03000000, 0x418888, 0, 0x41888C, 0, 0x418890, 0, 0x418894, 0

@@ -4,28 +4,6 @@
 
 include 'fermi_daemon_vram.inc'
 
-; fd_fill_rep_hdr(rdi=rep_buf, esi=status) - populates status, therm_c, mhz
-fd_fill_rep_hdr:
-    push rbx
-    push r12
-    mov rbx, rdi
-    mov r12d, esi
-    mov qword [rbx + 0], 0
-    mov qword [rbx + 8], 0
-    mov qword [rbx + 16], 0
-    mov qword [rbx + 24], 0
-    mov dword [rbx + FREP_STATUS], r12d
-    lea rdi, [hal_ctx]
-    mov esi, NV_PTHERM_TEMP
-    call hal_mmio_rd32
-    and eax, 0x1FF
-    mov dword [rbx + FREP_THERM], eax
-    call clk_current_mhz
-    mov dword [rbx + FREP_MHZ], eax
-    pop r12
-    pop rbx
-    ret
-
 ; fd_handle_req(edi=client_fd) -> eax (0=continue, 1=shutdown, -1=eof/err)
 fd_handle_req:
     push rbx
@@ -38,6 +16,10 @@ fd_handle_req:
     cmp dword [ipc_req + FREQ_MAGIC], FIPC_MAGIC
     jne .bad_req
     mov eax, dword [ipc_req + FREQ_OP]
+    mov edx, eax
+    shr edx, 31
+    mov dword [fd_cur_noreply], edx
+    and eax, 0x7FFFFFFF
     cmp eax, FIPC_OP_INFO
     je .op_info
     cmp eax, FIPC_OP_WR_VRAM
@@ -62,6 +44,8 @@ fd_handle_req:
     je .op_stats
     cmp eax, FIPC_OP_PUSH_RAW
     je .op_push_raw
+    cmp eax, FIPC_OP_PUSH_RAW_ASYNC
+    je .op_push_raw_async
     cmp eax, FIPC_OP_SHUTDN
     je .op_shutdn
     mov edi, ebx
@@ -78,6 +62,8 @@ fd_handle_req:
     jmp .send_rep
 
 .op_info:
+    mov edi, 1
+    call fd_read_therm_cached
     lea rdi, [ipc_rep]
     xor esi, esi
     call fd_fill_rep_hdr
@@ -135,7 +121,7 @@ fd_handle_req:
     jmp .b_rep
 .b_auto:
     mov dword [fd_pm_auto], 1
-    mov dword [fd_idle_ticks], 0
+    call fd_check_therm_guard
     xor esi, esi
     jmp .b_rep
 .b_off:
@@ -156,6 +142,8 @@ fd_handle_req:
     call fd_exec_sync
     jmp .send_rep
 .op_stats:
+    mov edi, 1
+    call fd_read_therm_cached
     lea rdi, [ipc_rep]
     xor esi, esi
     call fd_fill_rep_hdr
@@ -170,6 +158,10 @@ fd_handle_req:
     mov edi, ebx
     call fd_exec_push_raw
     jmp .chk_eof99
+.op_push_raw_async:
+    mov edi, ebx
+    call fd_exec_push_raw_async
+    jmp .chk_eof99
 .op_shutdn:
     call fd_drain_sync
     lea rdi, [ipc_rep]
@@ -183,6 +175,9 @@ fd_handle_req:
     pop rbx
     ret
 .send_rep:
+    cmp dword [fd_cur_noreply], 0
+    jne .ok_cont
+.do_send:
     mov edi, ebx
     lea rsi, [ipc_rep]
     mov edx, FREP_SIZE

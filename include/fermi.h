@@ -116,6 +116,7 @@ int fermi_sync(fermi_ctx_t *ctx, uint64_t *gpu_ns, uint32_t *batch_ops);
 
 /* 0x9197 Hardware 3D Engine */
 int fermi_push_raw(fermi_ctx_t *ctx, const uint32_t *dwords, uint32_t count, uint64_t *gpu_ns);
+int fermi_push_raw_async(fermi_ctx_t *ctx, const uint32_t *dwords, uint32_t count);
 int fermi_3d_init(fermi_ctx_t *ctx, fermi_3d_state_t *st, uint32_t w, uint32_t h,
                   const char *shader_dir);
 int fermi_3d_upload_tex(fermi_ctx_t *ctx, fermi_3d_state_t *st, uint32_t w, uint32_t h,
@@ -174,6 +175,8 @@ int  fermi_prime_init(fermi_ctx_t *ctx, fermi_prime_t *pm, uint32_t rt_w, uint32
 void fermi_prime_fini(fermi_ctx_t *ctx, fermi_prime_t *pm);
 int  fermi_prime_present_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t src_fb_va,
                               uint32_t *dst_xrgb);
+int  fermi_prime_present_tiled_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t bl_va,
+                                    uint32_t tile_mode, uint32_t *dst_xrgb);
 int  fermi_prime_submit_async(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t src_fb_va);
 int  fermi_prime_read_prev_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint32_t *dst_xrgb);
 

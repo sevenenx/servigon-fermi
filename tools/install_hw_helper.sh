@@ -14,8 +14,9 @@ DRV_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROBE_SRC="${DRV_ROOT}/dist/fermi-probe"
 DEVINIT_SRC="${DRV_ROOT}/dist/fermi-devinit"
 BRIDGE_SRC="${DRV_ROOT}/dist/fermi_bridge.ko"
-HELPER_SRC="${SCRIPT_DIR}/fermi_hw.sh"
-BOOT_SRC="${SCRIPT_DIR}/fermi_boot.sh"
+HELPER_SRC="${SCRIPT_DIR}/fermi_hw.sh"; BOOT_SRC="${SCRIPT_DIR}/fermi_boot.sh"
+LOGBOOK_SRC="${SCRIPT_DIR}/fermi_logbook.sh"; REBUILD_SRC="${SCRIPT_DIR}/fermi-kernel-postinst.sh"
+KMOD_SRC_DIR="${DRV_ROOT}/kmod"
 UNIT_SRC="${SCRIPT_DIR}/fermi-bridge-boot.service"
 VBIOS_SRC="${SCRIPT_DIR}/vbios_dump.py"
 SUMS_FILE="${DRV_ROOT}/dist/SHA256SUMS"
@@ -24,8 +25,11 @@ LIBEXEC_DIR="/usr/local/libexec"
 PROBE_DST="${LIBEXEC_DIR}/fermi-probe"
 DEVINIT_DST="${LIBEXEC_DIR}/fermi-devinit"
 BRIDGE_DST="${LIBEXEC_DIR}/fermi_bridge.ko"
-HELPER_DST="${LIBEXEC_DIR}/fermi-hw"
-BOOT_DST="${LIBEXEC_DIR}/fermi-boot"
+HELPER_DST="${LIBEXEC_DIR}/fermi-hw"; BOOT_DST="${LIBEXEC_DIR}/fermi-boot"
+LOGBOOK_DST="${LIBEXEC_DIR}/fermi-logbook"; REBUILD_DST="${LIBEXEC_DIR}/fermi-kmod-rebuild"
+KMOD_SRC_DST="/usr/local/src/fermi_bridge"
+KHOOK1="/etc/kernel/postinst.d/zz-fermi-bridge"
+KHOOK2="/etc/kernel/header_postinst.d/zz-fermi-bridge"
 VBIOS_DST="${LIBEXEC_DIR}/fermi-vbios-dump"
 UNIT_DST="/etc/systemd/system/fermi-bridge-boot.service"
 SUDOERS_DST="/etc/sudoers.d/fermi-hw"
@@ -45,7 +49,7 @@ die() { echo "install_hw_helper: $*" >&2; exit 1; }
 
 do_verify() {
     local ok=1
-    for p in "$PROBE_DST" "$DEVINIT_DST" "$BRIDGE_DST" "$HELPER_DST" "$BOOT_DST" "$VBIOS_DST" "$UDEV_DST" "$UNIT_DST"; do
+    for p in "$PROBE_DST" "$DEVINIT_DST" "$BRIDGE_DST" "$HELPER_DST" "$BOOT_DST" "$LOGBOOK_DST" "$VBIOS_DST" "$UDEV_DST" "$UNIT_DST"; do
         if [[ -s "$p" ]]; then
             echo "[OK] $p ($(stat -c '%sB %a %U:%G' "$p"))"
         else
@@ -54,6 +58,7 @@ do_verify() {
         fi
     done
     echo "[INFO] fermi-bridge-boot.service: $(systemctl is-enabled fermi-bridge-boot.service 2>/dev/null || echo disabled)"
+    "${SCRIPT_DIR}/install_grub_failsafe.sh" --verify || ok=0
     if sudo -n "$HELPER_DST" status >/dev/null 2>&1; then
         echo "[OK] passwordless sudo -n $HELPER_DST status works"
     else
@@ -66,7 +71,9 @@ do_verify() {
 do_uninstall() {
     [[ "$EUID" -eq 0 ]] || die "Run with sudo to uninstall"
     systemctl disable fermi-bridge-boot.service 2>/dev/null || true
-    rm -f "$SUDOERS_DST" "$UDEV_DST" "$UNIT_DST" "$HELPER_DST" "$BOOT_DST" "$PROBE_DST" "$DEVINIT_DST" "$BRIDGE_DST" "$VBIOS_DST"
+    rm -f "$SUDOERS_DST" "$UDEV_DST" "$UNIT_DST" "$HELPER_DST" "$BOOT_DST" "$LOGBOOK_DST" "$REBUILD_DST" "$PROBE_DST" "$DEVINIT_DST" "$BRIDGE_DST" "$VBIOS_DST" "$KHOOK1" "$KHOOK2"
+    rm -rf "$KMOD_SRC_DST"
+    [[ -x "${SCRIPT_DIR}/install_grub_failsafe.sh" ]] && "${SCRIPT_DIR}/install_grub_failsafe.sh" --uninstall || true
     systemctl daemon-reload 2>/dev/null || true
     udevadm control --reload-rules 2>/dev/null || true
     sync
@@ -91,7 +98,25 @@ do_install() {
     install -o root -g root -m 0755 "${HELPER_DST}.tmp" "$HELPER_DST"
     rm -f "${HELPER_DST}.tmp"
     install -o root -g root -m 0755 "$BOOT_SRC" "$BOOT_DST"
+    install -o root -g root -m 0755 "$LOGBOOK_SRC" "$LOGBOOK_DST"
+    install -o root -g root -m 0755 "$REBUILD_SRC" "$REBUILD_DST"
     install -o root -g root -m 0755 "$VBIOS_SRC" "$VBIOS_DST"
+    if [[ -d "$KMOD_SRC_DIR" ]]; then
+        rm -rf "$KMOD_SRC_DST"
+        install -d -o root -g root -m 0755 "$KMOD_SRC_DST/kmod" "$KMOD_SRC_DST/tools"
+        install -o root -g root -m 0644 "${KMOD_SRC_DIR}"/*.asm "${KMOD_SRC_DIR}"/*.inc "${KMOD_SRC_DIR}"/*.h "${KMOD_SRC_DIR}/Makefile" "$KMOD_SRC_DST/kmod/"
+        install -o root -g root -m 0644 "${SCRIPT_DIR}"/{build_kmod_fasm2,fasm2_elf_obj,gen_kmod_offsets,gen_kmod_offsets_ext}.py "$KMOD_SRC_DST/tools/"
+        if [[ -d "/home/${DEV_USER}/.local/share/usb-text/fasm2" ]]; then
+            rm -rf "${LIBEXEC_DIR}/fasm2-dist" "${LIBEXEC_DIR}/fasm2"
+            cp -a "/home/${DEV_USER}/.local/share/usb-text/fasm2" "${LIBEXEC_DIR}/fasm2-dist"
+            chown -R root:root "${LIBEXEC_DIR}/fasm2-dist"
+            ln -sf "${LIBEXEC_DIR}/fasm2-dist/fasm2" "${LIBEXEC_DIR}/fasm2"
+        fi
+        install -d -o root -g root -m 0755 /etc/kernel/postinst.d /etc/kernel/header_postinst.d
+        ln -sf "$REBUILD_DST" "$KHOOK1"
+        ln -sf "$REBUILD_DST" "$KHOOK2"
+        log_sync "Installed 100% FASM2 kernel auto-rebuild sources (${KMOD_SRC_DST}) + postinst hooks"
+    fi
     if [[ -f "$BRIDGE_SRC" ]]; then
         log_sync "Installing Ring-0 micro-bridge ${BRIDGE_DST} (sha256=$(sha256sum "$BRIDGE_SRC" | awk '{print $1}'))"
         install -o root -g root -m 0644 "$BRIDGE_SRC" "$BRIDGE_DST"
@@ -134,6 +159,7 @@ EOF
 ${DEV_USER} ALL=(root) NOPASSWD: ${HELPER_DST} probe, \\
     ${HELPER_DST} status, \\
     ${HELPER_DST} dmesg, \\
+    ${HELPER_DST} logbook, \\
     ${HELPER_DST} dump-vbios, \\
     ${HELPER_DST} pci-reset, \\
     ${HELPER_DST} uio-bind, \\
@@ -149,6 +175,11 @@ EOF
     rm -f "$tmp_sudo"
     trap - EXIT
 
+    if [[ "${NO_GRUB:-0}" -ne 1 && -x "${SCRIPT_DIR}/install_grub_failsafe.sh" ]]; then
+        log_sync "Configuring 1s visible GRUB menu + Fermi Failsafe entries"
+        "${SCRIPT_DIR}/install_grub_failsafe.sh" --install
+    fi
+
     sync
     log_sync "Synced all installed files; self-testing pure read-only status (zero HW I/O)"
     sudo -u "$DEV_USER" sudo -n "$HELPER_DST" status
@@ -158,8 +189,9 @@ EOF
 case "${1:---install}" in
     --install)       do_install ;;
     --no-autostart)  NO_AUTOSTART=1 do_install ;;
+    --no-grub)       NO_GRUB=1 do_install ;;
     --ignore-mutter) IGNORE_MUTTER=1 do_install ;;
     --uninstall)     do_uninstall ;;
     --verify)        do_verify ;;
-    *)               die "Usage: $0 [--install|--no-autostart|--ignore-mutter|--uninstall|--verify]" ;;
+    *)               die "Usage: $0 [--install|--no-autostart|--no-grub|--ignore-mutter|--uninstall|--verify]" ;;
 esac

@@ -174,6 +174,7 @@ fd_op_gtt_alloc:
 fd_gtt_release_slot:
     push rbx
     mov rbx, rdi
+    call fd_drain_sync
     mov rdi, qword [rbx + 0]
     xor esi, esi
     mov rdx, qword [rbx + 8]

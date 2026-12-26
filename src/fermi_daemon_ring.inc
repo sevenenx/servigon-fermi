@@ -51,14 +51,41 @@ fd_pb_slot_cpu:
     add rax, FD_BAR1_PB_OFF
     ret
 
-; fd_check_therm_guard() - Dynamic PowerMizer boost-on-work + thermal guard
-;   >= 82 C: hard safe idle   >= 76 C: throttle   < 72 C: clear cooldown
-fd_check_therm_guard:
-    mov dword [fd_idle_ticks], 0
+; fd_read_therm_cached(edi=force_mmio) -> eax = therm_c (RDTSC cached ~80ms!)
+fd_read_therm_cached:
+    push rbx
+    mov ebx, edi
+    rdtsc
+    shl rdx, 32
+    or rax, rdx
+    test ebx, ebx
+    jnz .do_mmio
+    mov rcx, qword [fd_therm_tsc]
+    test rcx, rcx
+    jz .do_mmio
+    mov rdx, rax
+    sub rdx, rcx
+    cmp rdx, 200000000                       ; ~80 ms @ 2.5 GHz
+    jae .do_mmio
+    mov eax, dword [fd_therm_cached]
+    pop rbx
+    ret
+.do_mmio:
+    mov qword [fd_therm_tsc], rax
     lea rdi, [hal_ctx]
     mov esi, NV_PTHERM_TEMP
     call hal_mmio_rd32
     and eax, 0x1FF
+    mov dword [fd_therm_cached], eax
+    pop rbx
+    ret
+
+; fd_check_therm_guard() - Dynamic PowerMizer boost-on-work + thermal guard
+;   >= 82 C: hard safe idle   >= 76 C: throttle   < 72 C: clear cooldown
+fd_check_therm_guard:
+    mov dword [fd_idle_ticks], 0
+    xor edi, edi
+    call fd_read_therm_cached
     cmp eax, 82
     jae .throttle
     cmp eax, 76
@@ -69,6 +96,7 @@ fd_check_therm_guard:
 .chk_auto:
     cmp dword [clk_low_idle], 0
     je .no_wake
+    call fd_drain_sync
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_exit_deep_idle                  ; wake 17 MHz -> 540 MHz (< 0.1 ms)
@@ -79,6 +107,7 @@ fd_check_therm_guard:
     jne .ok
     cmp dword [fd_therm_cool], 0
     jne .ok
+    call fd_drain_sync
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_boost_turbo
@@ -88,6 +117,7 @@ fd_check_therm_guard:
     je .ok
 .throttle:
     mov dword [fd_therm_cool], 1
+    call fd_drain_sync
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_restore_safe

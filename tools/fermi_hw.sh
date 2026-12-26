@@ -100,10 +100,8 @@ cmd_status() {
     echo "cmdline=$(cat /proc/cmdline)"
 }
 
-cmd_dmesg() {
-    dmesg | grep -iE '01:00\.0|fermi_bridge|fermi0|nouveau|vfio|uio|iommu|dmar|nvrm' | tail -n 40 || true
-}
-
+cmd_dmesg() { dmesg | grep -iE '01:00\.0|fermi_bridge|fermi0|nouveau|vfio|uio|iommu|dmar|nvrm' | tail -n 40 || true; }
+cmd_logbook() { exec /usr/local/libexec/fermi-logbook snapshot; }
 cmd_dump_vbios() {
     verify_gf108; [[ -x "$VBIOS_BIN" ]] || die "Missing VBIOS helper: $VBIOS_BIN"
     log_sync "exec safe pure-sysfs ACPI+iomem dump"
@@ -143,16 +141,17 @@ unbind_driver() {
 }
 
 cmd_bridge_load() {
-    local cur="" owner extra="${1:-}"
+    local cur="" owner extra="${1:-}" krel vmag
     verify_gf108
     [[ -f "$BRIDGE_KO" ]] || die "Missing root-owned ${BRIDGE_KO} (re-run install_hw_helper.sh)"
     owner="$(stat -c '%u:%g' "$BRIDGE_KO")"
     [[ "$owner" == "0:0" ]] || die "Refusing non-root ${BRIDGE_KO} (${owner})"
+    krel="$(uname -r)"; vmag="$(modinfo -F vermagic "$BRIDGE_KO" 2>/dev/null || true)"
+    [[ -n "$vmag" && "$vmag" == "${krel} "* ]] || die "vermagic mismatch (${vmag:-none}) vs ${krel}; rebuild: make build-kmod && sudo ./tools/install_hw_helper.sh"
     log_sync "bridge-load start (${extra:-full}) sha256=$(sha256sum "$BRIDGE_KO" | awk '{print $1}')"
     [[ -L "${PCI_SYS}/driver" ]] && cur="$(basename "$(readlink -f "${PCI_SYS}/driver")")"
     if [[ -n "$cur" && "$cur" != "fermi_bridge" ]]; then
-        echo "$PCI_DEV" > "${PCI_SYS}/driver/unbind"
-        echo "" > "${PCI_SYS}/driver_override"
+        echo "$PCI_DEV" > "${PCI_SYS}/driver/unbind"; echo "" > "${PCI_SYS}/driver_override"
     fi
     if ! grep -q '^fermi_bridge ' /proc/modules; then
         [[ -n "$extra" ]] && insmod "$BRIDGE_KO" "$extra" || insmod "$BRIDGE_KO"
@@ -161,11 +160,9 @@ cmd_bridge_load() {
     fi
     cur=""; [[ -L "${PCI_SYS}/driver" ]] && cur="$(basename "$(readlink -f "${PCI_SYS}/driver")")"
     if [[ "$cur" != "fermi_bridge" ]]; then
-        echo "fermi_bridge" > "${PCI_SYS}/driver_override"
-        echo "$PCI_DEV" > /sys/bus/pci/drivers_probe
+        echo "fermi_bridge" > "${PCI_SYS}/driver_override"; echo "$PCI_DEV" > /sys/bus/pci/drivers_probe
     fi
-    chmod_bridge_dev
-    log_sync "bridge-load complete"
+    chmod_bridge_dev; log_sync "bridge-load complete"
 }
 
 cmd_bridge_unload() {
@@ -178,12 +175,13 @@ cmd_bridge_unload() {
     log_sync "bridge-unload complete (restored uio_pci_generic)"
 }
 
-[[ $# -eq 1 ]] || die "Usage: fermi-hw {probe|status|dmesg|dump-vbios|pci-reset|uio-bind|uio-unbind|uio-chmod|vfio-bind|vfio-unbind|vfio-chmod|bridge-load|bridge-load-safe|bridge-unload|bridge-chmod}"
+[[ $# -eq 1 ]] || die "Usage: fermi-hw {probe|status|dmesg|logbook|dump-vbios|pci-reset|uio-bind|uio-unbind|uio-chmod|vfio-bind|vfio-unbind|vfio-chmod|bridge-load|bridge-load-safe|bridge-unload|bridge-chmod}"
 log_sync "CMD=$1"
 case "$1" in
     probe)            cmd_probe ;;
     status)           cmd_status ;;
     dmesg)            cmd_dmesg ;;
+    logbook)          cmd_logbook ;;
     dump-vbios)       cmd_dump_vbios ;;
     pci-reset)        cmd_pci_reset ;;
     uio-bind)         bind_driver uio_pci_generic; chmod_uio_dev ;;

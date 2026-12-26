@@ -166,6 +166,8 @@ _start:
 
 segment readable writeable
 
+include 'fermi_pfifo_tbl.inc'
+
 s_ok db 'fermi-bare-fence: PASS (BAR1_DOORBELL + PFIFO + MMU + HOST_SEM) fence_ns=', 0
 s_wr db ' mmio_writes=', 0
 s_nl db 10, 0

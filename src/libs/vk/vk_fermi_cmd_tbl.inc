@@ -1,0 +1,166 @@
+; =============================================================================
+; vk_fermi_cmd_tbl.inc - Device Function Name Strings & Dispatch Table (Part 1)
+; =============================================================================
+macro vk_str lbl, txt
+    plobj lbl
+        db txt, 0
+    pendobj lbl
+end macro
+
+vk_str kc_am, 'vkAllocateMemory'
+vk_str kc_fm, 'vkFreeMemory'
+vk_str kc_mm, 'vkMapMemory'
+vk_str kc_um, 'vkUnmapMemory'
+vk_str kc_cb, 'vkCreateBuffer'
+vk_str kc_db, 'vkDestroyBuffer'
+vk_str kc_gbr, 'vkGetBufferMemoryRequirements'
+vk_str kc_bb, 'vkBindBufferMemory'
+vk_str kc_ci, 'vkCreateImage'
+vk_str kc_di, 'vkDestroyImage'
+vk_str kc_gir, 'vkGetImageMemoryRequirements'
+vk_str kc_bi, 'vkBindImageMemory'
+vk_str kc_civ, 'vkCreateImageView'
+vk_str kc_div, 'vkDestroyImageView'
+vk_str kc_csm, 'vkCreateShaderModule'
+vk_str kc_dsm, 'vkDestroyShaderModule'
+vk_str kc_cdsl, 'vkCreateDescriptorSetLayout'
+vk_str kc_ddsl, 'vkDestroyDescriptorSetLayout'
+vk_str kc_cdp, 'vkCreateDescriptorPool'
+vk_str kc_ddp, 'vkDestroyDescriptorPool'
+vk_str kc_ads, 'vkAllocateDescriptorSets'
+vk_str kc_uds, 'vkUpdateDescriptorSets'
+vk_str kc_cpl, 'vkCreatePipelineLayout'
+vk_str kc_dpl, 'vkDestroyPipelineLayout'
+vk_str kc_crp, 'vkCreateRenderPass'
+vk_str kc_drp, 'vkDestroyRenderPass'
+vk_str kc_cfb, 'vkCreateFramebuffer'
+vk_str kc_dfb, 'vkDestroyFramebuffer'
+vk_str kc_cf, 'vkCreateFence'
+vk_str kc_df, 'vkDestroyFence'
+vk_str kc_wff, 'vkWaitForFences'
+vk_str kc_rf, 'vkResetFences'
+vk_str kc_csem, 'vkCreateSemaphore'
+vk_str kc_dsem, 'vkDestroySemaphore'
+vk_str kc_csmp, 'vkCreateSampler'
+vk_str kc_dsmp, 'vkDestroySampler'
+vk_str kc_ccp, 'vkCreateComputePipelines'
+vk_str kc_cgp, 'vkCreateGraphicsPipelines'
+vk_str kc_dp, 'vkDestroyPipeline'
+vk_str kc_ccpl, 'vkCreateCommandPool'
+vk_str kc_dcpl, 'vkDestroyCommandPool'
+vk_str kc_acb, 'vkAllocateCommandBuffers'
+vk_str kc_fcb, 'vkFreeCommandBuffers'
+vk_str kc_bcb, 'vkBeginCommandBuffer'
+vk_str kc_ecb, 'vkEndCommandBuffer'
+vk_str kc_cbp, 'vkCmdBindPipeline'
+vk_str kc_cbds, 'vkCmdBindDescriptorSets'
+vk_str kc_cpc, 'vkCmdPushConstants'
+vk_str kc_cdsp, 'vkCmdDispatch'
+vk_str kc_cdspi, 'vkCmdDispatchIndirect'
+vk_str kc_crqp, 'vkCmdResetQueryPool'
+vk_str kc_cwts, 'vkCmdWriteTimestamp'
+vk_str kc_cbq, 'vkCmdBeginQuery'
+vk_str kc_ceq, 'vkCmdEndQuery'
+vk_str kc_cbrp, 'vkCmdBeginRenderPass'
+vk_str kc_cerp, 'vkCmdEndRenderPass'
+vk_str kc_cbvb, 'vkCmdBindVertexBuffers'
+vk_str kc_cbib, 'vkCmdBindIndexBuffer'
+vk_str kc_cdr, 'vkCmdDraw'
+vk_str kc_cdri, 'vkCmdDrawIndexed'
+vk_str kc_cdrii, 'vkCmdDrawIndexedIndirect'
+vk_str kc_cri, 'vkCmdResolveImage'
+vk_str kc_cbi, 'vkCmdBlitImage'
+vk_str kc_ccib, 'vkCmdCopyImageToBuffer'
+vk_str kc_ccbi, 'vkCmdCopyBufferToImage'
+vk_str kc_ccb, 'vkCmdCopyBuffer'
+vk_str kc_csvp, 'vkCmdSetViewport'
+vk_str kc_cssc, 'vkCmdSetScissor'
+vk_str kc_cpb, 'vkCmdPipelineBarrier'
+vk_str kc_cscm, 'vkCmdSetCullModeEXT'
+vk_str kc_csdt, 'vkCmdSetDepthTestEnableEXT'
+vk_str kc_csdw, 'vkCmdSetDepthWriteEnableEXT'
+vk_str kc_csdo, 'vkCmdSetDepthCompareOpEXT'
+vk_str kc_qs, 'vkQueueSubmit'
+vk_str kc_qwi, 'vkQueueWaitIdle'
+vk_str kc_dwi, 'vkDeviceWaitIdle'
+
+section '.data.rel.ro' writeable align 8
+plobj g_dev_tbl
+    dq kc_am, vk_fermi_AllocMem
+    dq kc_fm, vk_fermi_FreeMem
+    dq kc_mm, vk_fermi_MapMem
+    dq kc_um, vk_fermi_UnmapMem
+    dq kc_cb, vk_fermi_CreateBuf
+    dq kc_db, vk_fermi_DestroyBuf
+    dq kc_gbr, vk_fermi_GetBufReq
+    dq kc_bb, vk_fermi_BindBuf
+    dq kc_ci, vk_fermi_CreateImg
+    dq kc_di, vk_fermi_DestroyImg
+    dq kc_gir, vk_fermi_GetImgReq
+    dq kc_bi, vk_fermi_BindImg
+    dq kc_civ, vk_fermi_CreateImgView
+    dq kc_div, vk_fermi_DestroyImgView
+    dq kc_csm, vk_fermi_CreateShader
+    dq kc_dsm, vk_fermi_DestroyShader
+    dq kc_cdsl, vk_fermi_CreateStubObj
+    dq kc_ddsl, vk_fermi_DestroyStubObj
+    dq kc_cdp, vk_fermi_CreateStubObj
+    dq kc_ddp, vk_fermi_DestroyStubObj
+    dq kc_ads, vk_fermi_AllocDS
+    dq kc_uds, vk_fermi_UpdateDS
+    dq kc_cpl, vk_fermi_CreateStubObj
+    dq kc_dpl, vk_fermi_DestroyStubObj
+    dq kc_crp, vk_fermi_CreateRP
+    dq kc_drp, vk_fermi_DestroyStubObj
+    dq kc_cfb, vk_fermi_CreateFB
+    dq kc_dfb, vk_fermi_DestroyStubObj
+    dq kc_cf, vk_fermi_CreateStubObj
+    dq kc_df, vk_fermi_DestroyStubObj
+    dq kc_wff, vk_fermi_WaitFences
+    dq kc_rf, vk_fermi_ResetFences
+    dq kc_csem, vk_fermi_CreateStubObj
+    dq kc_dsem, vk_fermi_DestroyStubObj
+    dq kc_csmp, vk_fermi_CreateSampler
+    dq kc_dsmp, vk_fermi_DestroyStubObj
+    dq kc_ccp, vk_fermi_CreateCompPipe
+    dq kc_cgp, vk_fermi_CreateGfxPipe
+    dq kc_dp, vk_fermi_DestroyStubObj
+    dq kc_ccpl, vk_fermi_CreateStubObj
+    dq kc_dcpl, vk_fermi_DestroyStubObj
+    dq kc_acb, vk_alloc_cb
+    dq kc_fcb, vk_free_cb
+    dq kc_bcb, vk_begin_cb
+    dq kc_ecb, vk_end_cb
+    dq kc_cbp, vk_cmd_bind_pipe
+    dq kc_cbds, vk_cmd_bind_ds
+    dq kc_cpc, vk_cmd_push_const
+    dq kc_cdsp, vk_cmd_dispatch
+    dq kc_cdspi, vk_cmd_dispatch_ind
+    dq kc_crqp, vk_cmd_reset_qp
+    dq kc_cwts, vk_cmd_write_ts
+    dq kc_cbq, vk_cmd_noop
+    dq kc_ceq, vk_cmd_noop
+    dq kc_cbrp, vk_cmd_begin_rp
+    dq kc_cerp, vk_cmd_end_rp
+    dq kc_cbvb, vk_cmd_bind_vb
+    dq kc_cbib, vk_cmd_bind_ib
+    dq kc_cdr, vk_cmd_draw
+    dq kc_cdri, vk_cmd_draw_idx
+    dq kc_cdrii, vk_cmd_draw_idx_ind
+    dq kc_cri, vk_cmd_resolve
+    dq kc_cbi, vk_cmd_blit
+    dq kc_ccib, vk_cmd_copy_img_buf
+    dq kc_ccbi, vk_cmd_copy_buf_img
+    dq kc_ccb, vk_cmd_copy_buf
+    dq kc_csvp, vk_cmd_noop
+    dq kc_cssc, vk_cmd_noop
+    dq kc_cpb, vk_cmd_noop
+    dq kc_cscm, vk_cmd_set_cull
+    dq kc_csdt, vk_cmd_set_dt
+    dq kc_csdw, vk_cmd_set_dw
+    dq kc_csdo, vk_cmd_set_do
+    dq kc_qs, vk_q_submit
+    dq kc_qwi, vk_q_wait_idle
+    dq kc_dwi, vk_dev_wait_idle
+    dq 0, 0
+pendobj g_dev_tbl

@@ -47,16 +47,19 @@ fd_gtt_init:
     mov rax, qword [gtt_io_buf + 56]         ; info.irq_count
     mov qword [fd_msi_seen], rax
     mov r12d, dword [gtt_io_buf + 48]        ; info.msi_enabled
-    ; Zero full 1 MiB GTT SPT in one PRAMIN window
-    lea rdi, [hal_ctx]
-    mov rsi, FD_VRAM_GTT_SPT
-    call pramin_select_vram
-    mov rdi, qword [hal_ctx + HAL_BAR0_BASE]
-    add rdi, rax
+    ; Zero full 1 MiB GTT SPT directly via BAR1 (0 PRAMIN race with Ring-0 KMS!)
+    mov rdi, qword [bar1_ctx + BAR1_BASE]
+    add rdi, FD_BAR1_GTT_SPT
     xor eax, eax
-    mov ecx, 262144                          ; 1 MiB as strict 32-bit MMIO writes
-    rep stosd
+    mov ecx, 131072                          ; 1 MiB as 64-bit WC writes
+    rep stosq
     sfence
+    mov rax, qword [bar1_ctx + BAR1_BASE]
+    mov rax, qword [rax + FD_BAR1_GTT_SPT]   ; BAR1 readback drains PCIe posted writes
+    lfence
+    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
+    mov dword [rax + 0x070000], 1            ; NV_PBFB_FLUSH -> DDR3 before PDE/TLB
+    mov eax, dword [rax + 0x070000]
     ; Program Ch0 PDE[12..15] -> 4 x 256 KiB FULL SPTs (512 MiB total!)
     xor rbx, rbx
 .pde_lp:
@@ -106,7 +109,7 @@ fd_gtt_init:
     pop rbx
     ret
 
-; fd_gtt_set_ptes(rdi=gpu_va, rsi=dma_arr_or_0, edx=n_pages)
+; fd_gtt_set_ptes(rdi=gpu_va, rsi=dma_arr_or_0, edx=n_pages) - lockless BAR1 WC!
 fd_gtt_set_ptes:
     push rbx
     push r12
@@ -117,12 +120,9 @@ fd_gtt_set_ptes:
     shr r12, 12                              ; starting PTE index (0..131071)
     mov r13, rsi                             ; dma_addrs[] or 0 (unmap)
     mov r14d, edx
-    lea rdi, [hal_ctx]
-    mov rsi, FD_VRAM_GTT_SPT
-    call pramin_select_vram
-    mov rbx, qword [hal_ctx + HAL_BAR0_BASE]
-    add rbx, rax
-    lea rbx, [rbx + r12*8]                   ; PRAMIN direct ptr to first PTE!
+    mov rbx, qword [bar1_ctx + BAR1_BASE]
+    add rbx, FD_BAR1_GTT_SPT
+    lea rbx, [rbx + r12*8]                   ; BAR1 WC direct ptr (ZERO PRAMIN/0x1700 touch!)
     xor r12d, r12d
 .lp:
     cmp r12d, r14d
@@ -136,13 +136,16 @@ fd_gtt_set_ptes:
     call fermi_pte_encode
     bts rax, 32                              ; GF100 PTE bit32 = VOL (coherent w/ CPU!)
 .wr:
-    mov dword [rbx + r12*8 + 0], eax         ; strict 32-bit BAR0 PRAMIN writes!
-    shr rax, 32
-    mov dword [rbx + r12*8 + 4], eax
+    mov qword [rbx + r12*8], rax
     inc r12d
     jmp .lp
 .done:
     sfence
+    mov rax, qword [rbx]                     ; BAR1 readback drains PCIe posted writes
+    lfence
+    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
+    mov dword [rax + 0x070000], 1            ; NV_PBFB_FLUSH -> DDR3 before TLB flush!
+    mov eax, dword [rax + 0x070000]
     lea rdi, [hal_ctx]
     mov rsi, FD_VRAM_PD
     mov edx, 1

@@ -11,7 +11,7 @@ s_dev_fermi0 db '/dev/fermi0', 0
 align 8
 fd_zero_pages:
     dq FD_VRAM_INST, FD_VRAM_USERD, FD_VRAM_RUNL, FD_VRAM_B1_INST
-    dq FD_VRAM_INST + 0x5000, FD_VRAM_PD, FD_VRAM_SPT, FD_VRAM_B1_PD, FD_VRAM_B1_SPT
+    dq FD_VRAM_INST + 0x5000, FD_VRAM_PD, FD_VRAM_SPT, FD_VRAM_B1_PD, FD_VRAM_B1_SPT, FD_VRAM_B1_SPT + 0x1000
     dq FD_VRAM_LPT0, FD_VRAM_LPT0 + 0x1000, FD_VRAM_LPT1, FD_VRAM_LPT1 + 0x1000
     dq FD_VRAM_B1_LPT0, FD_VRAM_B1_LPT0 + 0x1000, FD_VRAM_B1_LPT1, FD_VRAM_B1_LPT1 + 0x1000
     dq FD_VRAM_LPT2, FD_VRAM_LPT2 + 0x1000, FD_VRAM_LPT3, FD_VRAM_LPT3 + 0x1000
@@ -19,6 +19,8 @@ fd_zero_pages:
     dq FD_VRAM_WORK, FD_VRAM_WORK + 0x40000, FD_VRAM_WORK + 0x142000
     dq FD_VRAM_WORK + 0x180000, FD_VRAM_WORK + 0x190000, 0
 
+include 'fermi_pfifo_tbl.inc'
+include 'fermi_pgraph_tbl.inc'
 include 'fermi_3d_tbl.inc'
 
 fd_chan_cfg:
@@ -46,6 +48,12 @@ sock_path_ptr    dq 0
 srv_fd           dd -1
 fd_ib_put        dd 0
 fd_pb_slot       dd 0
+fd_3d_slot       dd 0
+fd_3d_async      dd 0
+fd_cur_noreply   dd 0
+fd_therm_cached  dd 50
+align 8
+fd_therm_tsc     dq 0
 fd_seq           dd 10
 fd_async_cnt     dd 0
 clk_boost_active dd 0

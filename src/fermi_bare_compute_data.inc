@@ -2,6 +2,8 @@
 ; fermi_bare_compute_data.inc - Open-Source MIT FECS/GPCCS Blobs & hello_sm21
 ; =============================================================================
 include 'sm21_sass.inc'
+include 'fermi_pfifo_tbl.inc'
+include 'fermi_pgraph_tbl.inc'
 
 s_ok   db 'fermi-bare-compute: PASS (0% nouveau, FECS+GPCCS+0x90C0+hello_sm21 32/32) ctx_sz=', 0
 s_ns   db ' compute_ns=', 0

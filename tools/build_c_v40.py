@@ -3,11 +3,13 @@ import sys
 sys.dont_write_bytecode = True
 
 from pathlib import Path
+from fasm2_pic_build import build_fasm2_so
 
 DRV_ROOT = Path(__file__).resolve().parent.parent
 DIST = DRV_ROOT / 'dist'
 DROPIN = DIST / 'dropin'
 CSRC = DRV_ROOT / 'csrc'
+LIBS = DRV_ROOT / 'src' / 'libs'
 INC = DRV_ROOT / 'include'
 CFLAGS = ['-O2', '-Wall', '-Wextra', '-Werror', f'-I{INC}', f'-I{CSRC}', '-I/usr/include/libdrm', f'-DFERMI_DEFAULT_DIST_DIR="{DIST}"']
 LDFLAGS_NOEXEC = ['-Wl,-z,noexecstack']
@@ -21,11 +23,10 @@ def build_v40(run_fn, symlink_fn) -> list[Path]:
     run_fn(['gcc', *CFLAGS, str(CSRC / 'k1_kms_probe.c'), *LDFLAGS_NOEXEC, '-ldrm', '-o', str(k1)])
     built.append(k1)
 
-    # K2: Drop-in libgbm.so.1 (40-bit GF108M PCIe GTT DMA-BUF <-> Linux 7.0 DRM GEM)
+    # K2: 100% Pure FASM2 Drop-in libgbm.so.1 (40-bit GF108M PCIe GTT DMA-BUF <-> Linux 7.0 DRM GEM)
     libgbm = DROPIN / 'libgbm.so.1'
-    run_fn(['gcc', '-fPIC', '-shared', *CFLAGS, str(CSRC / 'libgbm_fermi.c'),
-            '-Wl,-soname,libgbm.so.1', f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-            *LDFLAGS_NOEXEC, '-lfermi', '-ldrm', '-o', str(libgbm)])
+    build_fasm2_so(libgbm, [LIBS / 'libgbm_fermi.asm'],
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-ldrm'], soname='libgbm.so.1')
     symlink_fn(DROPIN / 'libgbm.so', 'libgbm.so.1')
     built.append(libgbm)
 
@@ -57,17 +58,14 @@ def build_v40(run_fn, symlink_fn) -> list[Path]:
             '-lwayland-client', '-ldl', '-lm', '-o', str(k5)])
     built.append(k5)
 
-    # K6: 100% Open Blob-Free VA-API (fermi_drv_video.so) & VDPAU (libvdpau_fermi.so.1)
+    # K6: 100% Pure FASM2 Open Blob-Free VA-API (fermi_drv_video.so) & VDPAU (libvdpau_fermi.so.1)
     va_drv = DROPIN / 'fermi_drv_video.so'
-    run_fn(['gcc', '-fPIC', '-shared', *CFLAGS,
-            str(CSRC / 'libva_fermi_drv.c'), str(CSRC / 'libva_fermi_ops.c'),
-            f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', *LDFLAGS_NOEXEC,
-            '-lfermi', '-lm', '-o', str(va_drv)])
+    build_fasm2_so(va_drv, [LIBS / 'libva_fermi_drv.asm', LIBS / 'libva_fermi_ops.asm'],
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-lm'])
     built.append(va_drv)
     vdp_drv = DROPIN / 'libvdpau_fermi.so.1'
-    run_fn(['gcc', '-fPIC', '-shared', *CFLAGS, str(CSRC / 'libvdpau_fermi.c'),
-            '-Wl,-soname,libvdpau_fermi.so.1', f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}',
-            *LDFLAGS_NOEXEC, '-lfermi', '-lX11', '-o', str(vdp_drv)])
+    build_fasm2_so(vdp_drv, [LIBS / 'libvdpau_fermi.asm'],
+                   [f'-L{DIST}', f'-Wl,-rpath,{DIST}:{DROPIN}', '-lfermi', '-lX11'], soname='libvdpau_fermi.so.1')
     symlink_fn(DROPIN / 'libvdpau_fermi.so', 'libvdpau_fermi.so.1')
     built.append(vdp_drv)
     k6 = DIST / 'k6_video_bench'

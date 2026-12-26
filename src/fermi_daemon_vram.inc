@@ -73,6 +73,7 @@ fd_op_rd_vram:
     lea rax, [r12 + r13]
     cmp rax, FD_HEAP_BYTES
     ja .bad
+    call fd_drain_sync
     lea rdi, [ipc_rep]
     xor esi, esi
     call fd_fill_rep_hdr

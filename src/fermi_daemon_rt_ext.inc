@@ -85,4 +85,24 @@ fd_map_upper_and_tiled:
     mov ecx, 64
     mov r8d, GF100_KIND_Z24S8
     call fd_fill_lpt_kind
+    ; Map 1 MiB FD_VRAM_GTT_SPT into BAR1+0x200000 (SPT[0x200..0x2FF]) -> 0 PRAMIN race!
+    push rbx
+    xor rbx, rbx
+.b1_gtt_lp:
+    cmp rbx, 256
+    jae .b1_gtt_done
+    mov rax, rbx
+    shl rax, 12
+    lea rdi, [FD_VRAM_GTT_SPT + rax]
+    mov esi, GF100_TARGET_VRAM
+    mov edx, GF100_PTE_PRESENT
+    call fermi_pte_encode
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    lea rsi, [FD_VRAM_B1_SPT + (0x200 + rbx)*8]
+    call pramin_wr64
+    inc rbx
+    jmp .b1_gtt_lp
+.b1_gtt_done:
+    pop rbx
     ret

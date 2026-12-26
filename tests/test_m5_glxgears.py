@@ -85,11 +85,16 @@ def main() -> int:
         print('[M5] CLASSIC UNMODIFIED glxgears PASSED LIVE ON GF108M VIA DROP-IN libGL.so.1!')
         return 0
     finally:
-        daemon.terminate()
+        subprocess.run([str(DIST / 'fermi-client'), SOCK, '--shutdown'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
         try:
             daemon.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            daemon.kill()
+            daemon.terminate()
+            try:
+                daemon.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                daemon.kill()
         if os.path.exists(SOCK):
             os.unlink(SOCK)
 

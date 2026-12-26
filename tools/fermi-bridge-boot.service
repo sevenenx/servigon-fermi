@@ -12,7 +12,7 @@ ConditionPathExists=/var/lib/fermi-drv/gf108m_vbios.rom
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/libexec/fermi-boot
-TimeoutStartSec=20
+TimeoutStartSec=60
 StandardOutput=journal
 StandardError=journal
 
