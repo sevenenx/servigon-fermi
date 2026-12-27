@@ -1,5 +1,8 @@
 .set_bu:
     mov [rsp + EM_BLANKUS], eax
+    mov rax, [rbx + HEAD_KMS]
+    mov rdi, [rax + KMS_FDEV]
+    call PLT.fermi_pm_ensure_scanout_clk
     mov r8d, [rsp + EM_HACTIVE]
     shl r8d, 2
     mov rax, [rbx + HEAD_PLANE + OFF_PLANE_STATE]

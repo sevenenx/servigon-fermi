@@ -64,7 +64,7 @@ extrn drm_vblank_init
 extrn drm_mode_config_reset
 extrn drm_kms_helper_poll_init
 extrn drm_kms_helper_poll_fini
-extrn drm_kms_helper_hotplug_event
+extrn drm_helper_hpd_irq_event
 extrn drm_dev_register
 extrn drm_atomic_helper_shutdown
 extrn drm_dev_unplug

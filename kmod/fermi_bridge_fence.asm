@@ -9,8 +9,7 @@ include 'fermi_bridge_defs.inc'
 extrn __kmalloc_noprof
 extrn kfree
 extrn mutex_init_generic
-extrn mutex_lock
-extrn mutex_unlock
+extrn capable
 extrn _copy_from_user
 extrn _copy_to_user
 extrn fermi_fence_wait_seq

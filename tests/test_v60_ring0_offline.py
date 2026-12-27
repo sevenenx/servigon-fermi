@@ -73,6 +73,8 @@ def test_offline_mock_and_gates() -> None:
     for t in ("test_fermi.py", "test_devinit.py", "test_daemon.py", "test_v06.py"):
         run([sys.executable, "-B", f"tests/{t}"])
     print("[PASS] Core offline mock suite (fermi, devinit, daemon, v06)")
+    run([sys.executable, "-B", "tests/test_d8_hpd_powercycle_wake.py"])
+    print("[PASS] Gate D8 (Monitor Power-Cycle & Hotplug-Wake: DRM master guard, XBAR scanout clk, HPD settle)")
     run([sys.executable, "-B", "tests/test_v51_chaos_events.py"])
     print("[PASS] Chaos suite C1-C7 (mock) + ALL standalone Ring-0 gates")
 

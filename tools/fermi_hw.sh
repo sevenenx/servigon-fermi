@@ -71,10 +71,8 @@ chmod_bridge_dev() {
     for ((i = 0; i < 20; i++)); do [[ -c /dev/fermi0 ]] && break; sleep 0.05; done
     [[ -c /dev/fermi0 ]] || die "/dev/fermi0 did not appear"
     chown "root:${DEV_USER}" /dev/fermi0 && chmod 0660 /dev/fermi0
-    for d in "${PCI_SYS}"/drm/card* "${PCI_SYS}"/drm/renderD*; do
-        [[ -d "$d" ]] || continue; n="/dev/dri/$(basename "$d")"
-        [[ -c "$n" ]] && chown "root:${DEV_USER}" "$n" && chmod 0660 "$n"
-    done
+    for d in "${PCI_SYS}"/drm/card*; do [[ -d "$d" ]] && n="/dev/dri/$(basename "$d")" && [[ -c "$n" ]] && chown root:video "$n" && chmod 0660 "$n"; done
+    for d in "${PCI_SYS}"/drm/renderD*; do [[ -d "$d" ]] && n="/dev/dri/$(basename "$d")" && [[ -c "$n" ]] && chown "root:${DEV_USER}" "$n" && chmod 0660 "$n"; done
     chmod_pci_bars
     log_sync "granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI + BAR0/BAR1 (BAR3 blocked)"
     echo "fermi-hw: granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI + BAR0/BAR1 (BAR3 blocked)"

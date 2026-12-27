@@ -2,6 +2,7 @@
 
 PROBE_HDR = r"""
 #include <linux/atomic.h>
+#include <linux/capability.h>
 #include <linux/cdev.h>
 #include <linux/delay.h>
 #include <linux/dma-buf.h>
@@ -93,6 +94,11 @@ DEFS_EXT = [
     ('OFF_DDRV_IOCTLS', 'offsetof(struct drm_driver, ioctls)'),
     ('OFF_DDRV_NIOCTLS', 'offsetof(struct drm_driver, num_ioctls)'),
     ('OFF_DFILE_PRIV', 'offsetof(struct drm_file, driver_priv)'),
+    ('OFF_DFILE_MINOR', 'offsetof(struct drm_file, minor)'),
+    ('OFF_DMINOR_TYPE', 'offsetof(struct drm_minor, type)'),
+    ('OFF_DRM_MASTER', 'offsetof(struct drm_device, master)'),
+    ('K_DRM_MINOR_PRI', 'DRM_MINOR_PRIMARY'),
+    ('K_CAP_SYS_ADMIN', 'CAP_SYS_ADMIN'),
     ('SZ_DRM_IOCTL_DESC', 'sizeof(struct drm_ioctl_desc)'),
     ('OFF_DIOC_CMD', 'offsetof(struct drm_ioctl_desc, cmd)'),
     ('OFF_DIOC_FLAGS', 'offsetof(struct drm_ioctl_desc, flags)'),

@@ -8,6 +8,7 @@ include 'fermi_bridge_defs.inc'
 
 extrn fermi_dp_aux_xfer
 extrn fermi_dp_i2c_edid
+extrn __udelay
 extrn mutex_lock
 extrn mutex_unlock
 
@@ -56,6 +57,20 @@ kfunc fermi_dp_probe_port
     je .ret_zero
     lea rdi, [rbx + FDEV_DISP_LOCK]
     call PLT.mutex_lock
+    ; Wake waking DP sink out of D3 standby (returns -ENXIO immediately if HPD=0)
+    mov byte [rsp], 1
+    mov rdi, rbx
+    movzx esi, byte [r12 + DP_AUX_CH]
+    mov edx, 8
+    mov ecx, 0x600
+    mov r8, rsp
+    mov r9d, 1
+    call PLT.fermi_dp_aux_xfer
+    test eax, eax
+    jnz .rd_dpcd
+    mov edi, 1000
+    call PLT.__udelay
+.rd_dpcd:
     mov rdi, rbx
     movzx esi, byte [r12 + DP_AUX_CH]
     mov edx, 9

@@ -91,6 +91,7 @@ EIO        = 5
 ENXIO      = 6
 EAGAIN     = 11
 ENOMEM     = 12
+EACCES     = 13
 EFAULT     = 14
 EBUSY      = 16
 ENODEV     = 19

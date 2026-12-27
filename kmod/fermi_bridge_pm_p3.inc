@@ -2,6 +2,37 @@
 ; fermi_bridge_pm_p3.inc - Ring-0 PowerMizer Exec & IOCTL Entry (v6.0)
 ; =============================================================================
 
+; void fermi_pm_ensure_scanout_clk(struct fermi_dev *fdev)
+; Raises XBAR divider back to <= 2 (270 MHz) before DP scanout wakes from 45 MHz idle.
+kfunc fermi_pm_ensure_scanout_clk
+    push rbx
+    push r12
+    mov rbx, rdi
+    test rbx, rbx
+    jz .done
+    mov r12, [rbx + FDEV_BAR0]
+    test r12, r12
+    jz .done
+    lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_lock
+    mov eax, [r12 + NV_CLK_OUT_DIV_XBR]
+    and eax, 0x3F
+    cmp eax, 2
+    jbe .unlk
+    mov r8, r12
+    mov esi, NV_CLK_OUT_DIV_XBR
+    mov edx, 0x3F
+    mov ecx, 2
+    call pm_mask32
+.unlk:
+    lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_unlock
+.done:
+    pop r12
+    pop rbx
+    kret
+kendfunc fermi_pm_ensure_scanout_clk
+
 ; int fermi_pm_exec(rdi=kreq, rdx=fdev) - kreq is already kernel memory!
 kfunc fermi_pm_exec
     push rbx

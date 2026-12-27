@@ -130,7 +130,7 @@ kfunc fermi_kms_resume
     mov rcx, [rbx + FDEV_KMS]
     mov [rcx + KMS_LAST_HPD], eax
     mov rdi, rcx
-    call PLT.drm_kms_helper_hotplug_event
+    call PLT.drm_helper_hpd_irq_event
 .done:
     pop rbx
     kret

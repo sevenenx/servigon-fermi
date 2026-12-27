@@ -14,7 +14,8 @@ extrn fermi_dp_hpd_mask
 extrn fermi_dp_init_port
 extrn fermi_dp_probe_port
 extrn _dev_info
-extrn drm_kms_helper_hotplug_event
+extrn drm_helper_hpd_irq_event
+extrn msleep
 extrn drm_edid_alloc
 extrn drm_edid_connector_update
 extrn drm_edid_connector_add_modes
@@ -87,19 +88,22 @@ section '.text' executable align 16
 klfunc fermi_hpd_poll
     push rbx
     push r12
+    push r13
+    sub rsp, 8
     lea rbx, [rdi - KMS_HPD_WORK - OFF_DW_WORK] ; kms
     cmp dword [rbx + KMS_HPD_ACTIVE], 0
     je .done
     mov rdi, [rbx + KMS_FDEV]
     call PLT.fermi_dp_hpd_mask
     mov r12d, eax               ; cur
-    cmp r12d, [rbx + KMS_LAST_HPD]
+    mov r13d, [rbx + KMS_LAST_HPD]
+    cmp r12d, r13d
     je .resched
     mov rcx, [rbx + KMS_FDEV]
     mov rcx, [rcx + FDEV_PDEV]
     lea rdi, [rcx + OFF_PCI_DEV_DEV]
     lea rsi, [str_hpd_log]
-    mov edx, [rbx + KMS_LAST_HPD]
+    mov edx, r13d
     mov ecx, r12d
     mov r8d, r12d
     and r8d, 1
@@ -115,8 +119,23 @@ klfunc fermi_hpd_poll
     call PLT._dev_info
     add rsp, 16
     mov [rbx + KMS_LAST_HPD], r12d
+    not r13d
+    and r13d, r12d              ; rising = cur & ~old
+    test r13d, r13d
+    jz .probe_hpd
+    mov edi, 120                ; let waking DP sink AUX/EDID settle
+    call PLT.msleep
+.probe_hpd:
     lea rdi, [rbx + KMS_DRM]
-    call PLT.drm_kms_helper_hotplug_event
+    call PLT.drm_helper_hpd_irq_event
+    test al, al
+    jnz .resched
+    test r13d, r13d
+    jz .resched
+    mov edi, 180                ; one retry for slow-waking DP monitors
+    call PLT.msleep
+    lea rdi, [rbx + KMS_DRM]
+    call PLT.drm_helper_hpd_irq_event
 .resched:
     mov edi, 500
     call PLT.__msecs_to_jiffies
@@ -126,57 +145,11 @@ klfunc fermi_hpd_poll
     lea rdx, [rbx + KMS_HPD_WORK]
     call PLT.queue_delayed_work_on
 .done:
-    pop r12
-    pop rbx
-    kret
-kendfunc fermi_hpd_poll
-
-; static int fermi_conn_get_modes(struct drm_connector *c)
-klfunc fermi_conn_get_modes
-    push rbx
-    push r12
-    push r13
-    mov rbx, rdi                ; cc (CONN_DRM == 0)
-    cmp dword [rbx + CONN_PORT + DP_EDID_VALID], 0
-    je .fallback
-    lea rdi, [rbx + CONN_PORT + DP_EDID]
-    mov esi, 128
-    call PLT.drm_edid_alloc
-    test rax, rax
-    jz .fallback
-    mov r12, rax
-    mov rdi, rbx
-    mov rsi, r12
-    call PLT.drm_edid_connector_update
-    mov rdi, rbx
-    call PLT.drm_edid_connector_add_modes
-    mov r13d, eax
-    mov rdi, r12
-    call PLT.drm_edid_free
-    test r13d, r13d
-    jle .fallback
-    mov eax, r13d
-    jmp .ret
-.fallback:
-    mov rdi, rbx
-    xor esi, esi
-    call PLT.drm_edid_connector_update
-    mov rdi, rbx
-    mov esi, 1920
-    mov edx, 1200
-    call PLT.drm_add_modes_noedid
-    mov rdi, rbx
-    mov esi, 1280
-    mov edx, 720
-    call PLT.drm_set_preferred_mode
-    mov eax, 1
-.ret:
+    add rsp, 8
     pop r13
     pop r12
     pop rbx
     kret
-kendfunc fermi_conn_get_modes
-
-; static enum drm_connector_status fermi_conn_detect(c, force)
+kendfunc fermi_hpd_poll
 
 include 'fermi_bridge_conn_p2.inc'

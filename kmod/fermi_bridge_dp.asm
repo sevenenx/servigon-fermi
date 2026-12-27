@@ -108,6 +108,20 @@ kfunc fermi_dp_train_link
     lea r8, [rbp - 52]
     mov r9d, 1
     call PLT.fermi_dp_aux_xfer
+    test eax, eax
+    jz .d0_ok
+    mov edi, 1000
+    call PLT.__udelay
+    mov rdi, rbx
+    movzx esi, byte [r12 + DP_AUX_CH]
+    mov edx, 8
+    mov ecx, 0x600
+    lea r8, [rbp - 52]
+    mov r9d, 1
+    call PLT.fermi_dp_aux_xfer
+.d0_ok:
+    mov edi, 1000
+    call PLT.__udelay
     ; VBIOS SOR1..3 DP PHY init
     or dword [r13 + 0xE800], 0x100
     or dword [r13 + 0xE820], 0x100

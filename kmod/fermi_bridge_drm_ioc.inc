@@ -10,6 +10,20 @@ kfunc fermi_drm_open
     mov rbx, rsi                ; drm_file
     test r12, r12
     jz .enodev
+    ; Prevent non-compositor (!CAP_SYS_ADMIN) primary card* opens from hijacking
+    ; DRM master while monitors are off (dev->master == NULL -> Mutter EBUSY!).
+    mov rax, [rbx + OFF_DFILE_MINOR]
+    test rax, rax
+    jz .chk_ok
+    cmp dword [rax + OFF_DMINOR_TYPE], K_DRM_MINOR_PRI
+    jne .chk_ok                 ; /dev/dri/renderD* always allowed
+    cmp qword [rdi + OFF_DRM_MASTER], 0
+    jne .chk_ok                 ; compositor already holds master -> safe
+    mov edi, K_CAP_SYS_ADMIN
+    call PLT.capable
+    test al, al
+    jz .eacces
+.chk_ok:
     mov edi, SZ_FILE_CTX
     mov esi, K_GFP_KERNEL or K_GFP_ZERO
     call PLT.__kmalloc_noprof
@@ -23,6 +37,9 @@ kfunc fermi_drm_open
     call PLT.mutex_init_generic
     lock inc dword [r12 + FDEV_CLIENTS]
     xor eax, eax
+    jmp .ret
+.eacces:
+    mov eax, -EACCES
     jmp .ret
 .enodev:
     mov eax, -ENODEV

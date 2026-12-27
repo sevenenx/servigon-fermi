@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# One-time explicit installer for least-privilege GF108M (01:00.0) hardware access.
-# Logs every step with sync to /var/log/fermi-hw.log so every phase is traceable.
-# Usage:
-#   sudo ./fermi_drv/tools/install_hw_helper.sh                # install helper + kmod + sudoers + udev + systemd autostart
-#   sudo ./fermi_drv/tools/install_hw_helper.sh --no-autostart # install without enabling systemd boot service
-#   sudo ./fermi_drv/tools/install_hw_helper.sh --ignore-mutter
-#   sudo ./fermi_drv/tools/install_hw_helper.sh --uninstall
-#   ./fermi_drv/tools/install_hw_helper.sh --verify            # check status without root
+# Least-privilege installer for GF108M (01:00.0) hardware access (/var/log/fermi-hw.log).
+# Usage: sudo ./tools/install_hw_helper.sh [--install|--no-autostart|--no-grub|--ignore-mutter|--uninstall|--verify]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -142,9 +136,10 @@ do_install() {
         mutter_tag='TAG+="mutter-device-ignore", '
     fi
     cat > "$UDEV_DST" <<EOF
-# Auto-grant ${DEV_USER} access to NVIDIA GF108M (0000:01:00.0) Bridge/DRM/UIO/VFIO nodes
+# Auto-grant ${DEV_USER} access to NVIDIA GF108M (0000:01:00.0) Bridge/Render/UIO/VFIO nodes
 KERNEL=="fermi0", SUBSYSTEM=="fermi_bridge", GROUP="${DEV_USER}", MODE="0660"
-SUBSYSTEM=="drm", KERNELS=="0000:01:00.0", DRIVERS=="fermi_bridge", ${mutter_tag}TAG+="uaccess", GROUP="${DEV_USER}", MODE="0660"
+SUBSYSTEM=="drm", KERNEL=="renderD*", KERNELS=="0000:01:00.0", DRIVERS=="fermi_bridge", TAG+="uaccess", GROUP="${DEV_USER}", MODE="0660"
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", KERNELS=="0000:01:00.0", DRIVERS=="fermi_bridge", ${mutter_tag}GROUP="video", MODE="0660"
 ACTION=="add|bind", SUBSYSTEM=="pci", KERNEL=="0000:01:00.0", ATTR{vendor}=="0x10de", ATTR{device}=="0x0def", DRIVER=="fermi_bridge", RUN+="${HELPER_DST} bridge-chmod"
 ACTION=="add|bind", SUBSYSTEM=="pci", KERNEL=="0000:01:00.0", ATTR{vendor}=="0x10de", ATTR{device}=="0x0def", DRIVER=="vfio-pci", RUN+="${HELPER_DST} vfio-chmod"
 ACTION=="add|bind", SUBSYSTEM=="pci", KERNEL=="0000:01:00.0", ATTR{vendor}=="0x10de", ATTR{device}=="0x0def", DRIVER=="uio_pci_generic", RUN+="${HELPER_DST} uio-chmod"

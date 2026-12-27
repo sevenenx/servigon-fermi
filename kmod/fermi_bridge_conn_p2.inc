@@ -1,3 +1,50 @@
+; static int fermi_conn_get_modes(struct drm_connector *c)
+klfunc fermi_conn_get_modes
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi                ; cc (CONN_DRM == 0)
+    cmp dword [rbx + CONN_PORT + DP_EDID_VALID], 0
+    je .fallback
+    lea rdi, [rbx + CONN_PORT + DP_EDID]
+    mov esi, 128
+    call PLT.drm_edid_alloc
+    test rax, rax
+    jz .fallback
+    mov r12, rax
+    mov rdi, rbx
+    mov rsi, r12
+    call PLT.drm_edid_connector_update
+    mov rdi, rbx
+    call PLT.drm_edid_connector_add_modes
+    mov r13d, eax
+    mov rdi, r12
+    call PLT.drm_edid_free
+    test r13d, r13d
+    jle .fallback
+    mov eax, r13d
+    jmp .ret
+.fallback:
+    mov rdi, rbx
+    xor esi, esi
+    call PLT.drm_edid_connector_update
+    mov rdi, rbx
+    mov esi, 1920
+    mov edx, 1200
+    call PLT.drm_add_modes_noedid
+    mov rdi, rbx
+    mov esi, 1280
+    mov edx, 720
+    call PLT.drm_set_preferred_mode
+    mov eax, 1
+.ret:
+    pop r13
+    pop r12
+    pop rbx
+    kret
+kendfunc fermi_conn_get_modes
+
+; static enum drm_connector_status fermi_conn_detect(c, force)
 klfunc fermi_conn_detect
     push rbx
     mov rbx, rdi                ; cc

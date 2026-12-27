@@ -21,6 +21,7 @@ extrn _raw_spin_unlock_irqrestore
 extrn fermi_evo_upload_fb
 extrn fermi_evo_modeset
 extrn fermi_evo_disable_head
+extrn fermi_pm_ensure_scanout_clk
 
 section '.text' executable align 16
 
