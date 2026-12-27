@@ -1,4 +1,4 @@
-# Servigon Fermi (`fermi_drv v6.0` — 100% Pure FASM2 Full Ring-0)
+# Unofficial Driver for NVIDIA Fermi (fermi_driver v6.0 — Full Ring-0)
 
 An independent, from-scratch open-source GPU driver stack for **NVIDIA Fermi-architecture GPUs (`GF108` / `NVS 5400M`, `sm_21`)** on **Linux 7.x**, written **100 % in pure hand-crafted FASM2 assembly** across **Full Ring-0** (`kmod/fermi_bridge.ko`, `27` `.asm` modules, `0 .c` files, `48 KiB` live kernel RAM, `0` Linux 7.0 `objtool` warnings, `0 BAR3`), **all Ring-3 drop-in `.so` libraries & CLI tools** (`0` driver `.c` files, `0 RWX`, `0 AVX2`), and **32 native GF108M `sm_21` SASS GPU kernels** — zero `nouveau`, zero proprietary blobs, **zero `fermi-daemon` background process**, and native **`/dev/dri/renderD*`** (`DRM_RENDER_ALLOW`) + **`/dev/fermi0`** support.
 
