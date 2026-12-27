@@ -24,7 +24,7 @@ fd_op_wr_vram:
     push rdx
     mov edi, ebx
     lea rsi, [ipc_chunk]
-    call sock_read_all
+    call fd_read_payload
     pop rdx
     test rax, rax
     js .eof
@@ -155,7 +155,7 @@ fd_op_up_code:
     mov edi, ebx
     lea rsi, [ipc_chunk]
     mov rdx, r13
-    call sock_read_all
+    call fd_read_payload
     test rax, rax
     js .eof
     mov rdi, qword [bar1_ctx + BAR1_BASE]

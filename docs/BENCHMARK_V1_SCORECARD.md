@@ -69,7 +69,7 @@
 ### Grind G7 — Servigon OS v0.3-paritet, Säkerhetsrevision & Hygien
 - **Microkernel HAL Portability:** `servigon_os.elf` (`25 412 B`) och `servigon_os_fermi.elf` (`29 554 B`) `2×` bit-exakt deterministiska; både `test_servigon_os.py` och `test_servigon_fermi.py` (`CPL=3 → #PF → CPL=0 → CPL=3`, `crc64=0xac28b3262db12664`) **PASS**.
 - **Radgräns (`Loc4 <= 200`):** Hela repo (`766` filer, `85 211` rader) = **`0` fel, `0` över gräns** · hela `fermi_drv` (`165` filer `.asm/.inc/.c/.h/.py/.sh`, `20 609` rader) = **`0` fel, `0` över gräns**.
-- **Minnessäkerhet & ELF-hygien:** `readelf -lW` visar **`0 RWE`** på samtliga `20/20` ELF-binärer och `.so`-bibliotek; `verify_elf_static` visar **`RWX_MAPPINGS=0 UNLOAD_VERIFIED=1`** på samtliga `10/10` FASM2-binärer.
+- **Minnessäkerhet & ELF-hygien:** `readelf -lW` visar **`0 RWE`** på samtliga `20/20` ELF-binärer och `.so`-bibliotek; `verify_elf_static` visar **`0 RWX` och `0-libc`** på samtliga `10/10` FASM2-binärer.
 - **Hygien & Säkert viloläge:** `0` `__pycache__`/`.pyc`, `0` kvarhängande `fermi-daemon`, `/usr/local/libexec/fermi-probe` verifierar `gpcpll=0x00010000` (`540 MHz`), `therm_c=61 °C`, `mmio_writes=0`.
 
 ---

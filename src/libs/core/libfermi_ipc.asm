@@ -23,11 +23,28 @@ extrn ftell
 extrn fread
 extrn fclose
 extrn fermi_free
+extrn fermi_gtt_free
+extrn fermi_shm_attach
+extrn fermi_shm_detach
+extrn fermi_shm_rpc
+extrn fermi_r0_try_open
+extrn fermi_r0_rpc
+extrn getenv
+extrn snprintf
 
 section '.rodata' align 8
 plobj k_def_sock
     db '/tmp/fermi_drv.sock', 0
 pendobj k_def_sock
+plobj k_env_sock
+    db 'FERMI_SOCK', 0
+pendobj k_env_sock
+plobj k_env_xdg
+    db 'XDG_RUNTIME_DIR', 0
+pendobj k_env_xdg
+plobj k_fmt_xdg
+    db '%s/fermi_drv.sock', 0
+pendobj k_fmt_xdg
 plobj k_rb
     db 'rb', 0
 pendobj k_rb
@@ -58,22 +75,18 @@ pfunc fermi_sock_write
     je .l
     neg eax
     jmp .ret
-.adv:
-    add r12, rax
+.adv: add r12, rax
     sub r13, rax
     jmp .l
-.epipe:
-    mov eax, -EPIPE
+.epipe: mov eax, -EPIPE
     jmp .ret
 .ok: xor eax, eax
-.ret:
-    add rsp, 8
+.ret: add rsp, 8
     pop r13
     pop r12
     pop rbx
     pret
 pendfunc fermi_sock_write
-
 ; int fermi_sock_read(int fd, void *buf, size_t n)
 pfunc fermi_sock_read
     push rbx
@@ -98,16 +111,13 @@ pfunc fermi_sock_read
     je .l
     neg eax
     jmp .ret
-.adv:
-    add r12, rax
+.adv: add r12, rax
     sub r13, rax
     jmp .l
-.ereset:
-    mov eax, -ECONNRESET
+.ereset: mov eax, -ECONNRESET
     jmp .ret
 .ok: xor eax, eax
-.ret:
-    add rsp, 8
+.ret: add rsp, 8
     pop r13
     pop r12
     pop rbx
@@ -129,7 +139,6 @@ pfunc fermi_flush_tx
 .ok: xor eax, eax
     pret
 pendfunc fermi_flush_tx
-
 ; static int writev_all(int fd, struct iovec *iov, int iovcnt)
 plfunc writev_all
     push rbx
@@ -139,7 +148,7 @@ plfunc writev_all
     mov ebx, edi
     mov r12, rsi
     mov r13d, edx
-    xor r14d, r14d              ; idx
+    xor r14d, r14d
 .l: cmp r14d, r13d
     jge .ok
     mov edi, ebx
@@ -158,8 +167,7 @@ plfunc writev_all
     je .l
     neg eax
     jmp .ret
-.adv:
-    mov rcx, rax                ; rem
+.adv: mov rcx, rax
 .sk: cmp r14d, r13d
     jge .l
     mov eax, r14d
@@ -170,18 +178,15 @@ plfunc writev_all
     sub rcx, rdx
     inc r14d
     jmp .sk
-.part:
-    test rcx, rcx
+.part: test rcx, rcx
     jz .l
     add [r12 + rax], rcx
     sub [r12 + rax + 8], rcx
     jmp .l
-.epipe:
-    mov eax, -EPIPE
+.epipe: mov eax, -EPIPE
     jmp .ret
 .ok: xor eax, eax
-.ret:
-    pop r14
+.ret: pop r14
     pop r13
     pop r12
     pop rbx

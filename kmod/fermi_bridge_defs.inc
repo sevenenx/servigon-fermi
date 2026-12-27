@@ -1,51 +1,50 @@
 ; =============================================================================
-; fermi_bridge_defs.inc - Internal & UAPI Struct Layouts for Pure FASM2 Ring-0
+; fermi_bridge_defs.inc - Internal Struct Layouts for Pure FASM2 Ring-0 v6.0
 ; Automatically adapts to Linux 7.x struct sizes via kmod_offsets.inc!
-; ZERO BAR3 / ZERO GPU-MMU TLB.
+; ZERO BAR3 / ZERO GPU-MMU TLB / Full Ring-0 Engine!
 ; =============================================================================
 
-; Align helper expression: ((x) + 7) and (not 7)
-; --- struct fermi_dp_port (168 bytes, 8-byte aligned) ---
-DP_PORT_IDX   = 0      ; u8
-DP_SOR_IDX    = 1      ; u8
-DP_AUX_CH     = 2      ; u8
-DP_HPD_GPIO   = 3      ; u8
-DP_I2C_REG    = 4      ; u32
-DP_SINK_TYPE  = 8      ; s32
-DP_EDID_VALID = 12     ; s32
-DP_DPCD       = 16     ; u8[16]
-DP_EDID       = 32     ; u8[128]
-DP_LANES      = 160    ; u8
-DP_BW         = 161    ; u8
-DP_EF         = 162    ; u8
-DP_TRAINED    = 164    ; s32
+; --- struct fermi_dp_port (168 bytes) ---
+DP_PORT_IDX   = 0
+DP_SOR_IDX    = 1
+DP_AUX_CH     = 2
+DP_HPD_GPIO   = 3
+DP_I2C_REG    = 4
+DP_SINK_TYPE  = 8
+DP_EDID_VALID = 12
+DP_DPCD       = 16
+DP_EDID       = 32
+DP_LANES      = 160
+DP_BW         = 161
+DP_EF         = 162
+DP_TRAINED    = 164
 SZ_DP_PORT    = 168
 
 ; --- struct fermi_evo_mode (56 bytes) ---
-EM_HACTIVE    = 0      ; u32
-EM_VACTIVE    = 4      ; u32
-EM_HSYNC_END  = 8      ; u32
-EM_HBLK_END   = 12     ; u32
-EM_HBLK_START = 16     ; u32
-EM_HTOTAL     = 20     ; u32
-EM_VSYNC_END  = 24     ; u32
-EM_VBLK_END   = 28     ; u32
-EM_VBLK_START = 32     ; u32
-EM_VTOTAL     = 36     ; u32
-EM_BLANKUS    = 40     ; u32
-EM_PCLK_KHZ   = 44     ; u32
-EM_NHSYNC     = 48     ; u8
-EM_NVSYNC     = 49     ; u8
+EM_HACTIVE    = 0
+EM_VACTIVE    = 4
+EM_HSYNC_END  = 8
+EM_HBLK_END   = 12
+EM_HBLK_START = 16
+EM_HTOTAL     = 20
+EM_VSYNC_END  = 24
+EM_VBLK_END   = 28
+EM_VBLK_START = 32
+EM_VTOTAL     = 36
+EM_BLANKUS    = 40
+EM_PCLK_KHZ   = 44
+EM_NHSYNC     = 48
+EM_NVSYNC     = 49
 SZ_EVO_MODE   = 56
 
 ; --- struct fermi_dma_buf (48 bytes) ---
-DBUF_REF      = 0      ; refcount_t (4 bytes)
-DBUF_FDEV     = 8      ; struct fermi_dev *
-DBUF_PAGES    = 16     ; struct page **
-DBUF_DMAS     = 24     ; dma_addr_t *
-DBUF_NPAGES   = 32     ; u32
-DBUF_HANDLE   = 36     ; u32
-DBUF_SIZE     = 40     ; u64
+DBUF_REF      = 0
+DBUF_FDEV     = 8
+DBUF_PAGES    = 16
+DBUF_DMAS     = 24
+DBUF_NPAGES   = 32
+DBUF_HANDLE   = 36
+DBUF_SIZE     = 40
 SZ_DMA_BUF    = 48
 
 ; --- struct fermi_file_ctx ---
@@ -56,16 +55,17 @@ FCTX_ARMED    = FCTX_BUFS + (FERMI_BRIDGE_MAX_BUFS * 8)
 FCTX_SEEN_IRQ = FCTX_ARMED + 8
 SZ_FILE_CTX   = FCTX_SEEN_IRQ + 8
 
-; --- struct fermi_dev ---
+; --- struct fermi_dev (v6.0 Full Ring-0 Engine) ---
+; Strict lock order: PFIFO_LOCK(1) -> PM_LOCK(2) -> DISP_LOCK(3) -> GTT_LOCK(4)
 FDEV_PDEV         = 0
 FDEV_BAR0         = 8
 FDEV_VRAM_RDY     = 16
 FDEV_EVO_RDY      = 20
 FDEV_EVO_PUT      = 24
-FDEV_HEAD_PITCH   = 28     ; u32[2]
-FDEV_FB_SHADOW    = 40     ; u8*[2]
-FDEV_SH_PITCH     = 56     ; u32[2]
-FDEV_SH_H         = 64     ; u32[2]
+FDEV_HEAD_PITCH   = 28
+FDEV_FB_SHADOW    = 40
+FDEV_SH_PITCH     = 56
+FDEV_SH_H         = 64
 FDEV_DISP_LOCK    = 72
 FDEV_DEVT         = ((FDEV_DISP_LOCK + SZ_MUTEX + 7) and (not 7))
 FDEV_CDEV         = FDEV_DEVT + 8
@@ -84,7 +84,31 @@ FDEV_GTT_USED     = ((FDEV_GTT_LOCK + SZ_MUTEX + 7) and (not 7))
 FDEV_ACT_BUFS     = FDEV_GTT_USED + 8
 FDEV_KMS_ACTIVE   = FDEV_ACT_BUFS + 4
 FDEV_KMS          = FDEV_KMS_ACTIVE + 8
-SZ_FERMI_DEV      = FDEV_KMS + 8
+; --- v6.0 Full Ring-0 fields ---
+FDEV_BAR1         = FDEV_KMS + 8
+FDEV_PFIFO_LOCK   = FDEV_BAR1 + 8
+FDEV_PM_LOCK      = ((FDEV_PFIFO_LOCK + SZ_MUTEX + 7) and (not 7))
+FDEV_PB_BUF       = ((FDEV_PM_LOCK + SZ_MUTEX + 7) and (not 7))
+FDEV_UPTR_PAGES   = FDEV_PB_BUF + 8
+FDEV_UPTR_DMAS    = FDEV_UPTR_PAGES + 8
+FDEV_VRAM_SLOTS   = FDEV_UPTR_DMAS + 8
+FDEV_VRAM_USED    = FDEV_VRAM_SLOTS + 8
+FDEV_FENCE_SEQ    = FDEV_VRAM_USED + 8
+FDEV_COMP_SEQ     = FDEV_FENCE_SEQ + 8
+FDEV_LAUNCHES     = FDEV_COMP_SEQ + 8
+FDEV_DMAS         = FDEV_LAUNCHES + 8
+FDEV_GPU_NS       = FDEV_DMAS + 8
+FDEV_ENG_READY    = FDEV_GPU_NS + 8
+FDEV_IB_PUT       = FDEV_ENG_READY + 4
+FDEV_PM_MODE      = FDEV_IB_PUT + 4
+FDEV_PM_MHZ       = FDEV_PM_MODE + 4
+FDEV_THROTTLE_CNT = FDEV_PM_MHZ + 4
+FDEV_RESET_CNT    = FDEV_THROTTLE_CNT + 4
+FDEV_CLIENTS      = FDEV_RESET_CNT + 4
+FDEV_PB_SLOT      = FDEV_CLIENTS + 4
+FDEV_FENCE_CPU    = FDEV_PB_SLOT + 4
+FDEV_FENCE_DMA    = FDEV_FENCE_CPU + 8
+SZ_FERMI_DEV      = FDEV_FENCE_DMA + 8
 
 ; --- struct fermi_head_ctx ---
 HEAD_CRTC         = 0
@@ -113,60 +137,4 @@ KMS_LAST_HPD      = ((KMS_HPD_WORK + SZ_DELAYED_WORK + 7) and (not 7))
 KMS_HPD_ACTIVE    = KMS_LAST_HPD + 4
 SZ_FERMI_KMS      = ((KMS_HPD_ACTIVE + 15) and (not 7))
 
-; --- UAPI Struct Offsets (verified by Gate R1 abi_probe) ---
-; struct fermi_bridge_info (88 bytes)
-UINFO_ABI_VER     = 0
-UINFO_VENDOR      = 4
-UINFO_DEVICE      = 6
-UINFO_PCI_BUS     = 8
-UINFO_PCI_DEVFN   = 12
-UINFO_BAR0_PHYS   = 16
-UINFO_BAR0_SIZE   = 24
-UINFO_BAR1_PHYS   = 32
-UINFO_BAR1_SIZE   = 40
-UINFO_MSI_EN      = 48
-UINFO_IRQ_NUM     = 52
-UINFO_IRQ_CNT     = 56
-UINFO_GTT_USED    = 64
-UINFO_GTT_MAX     = 72
-UINFO_ACT_BUFS    = 80
-UINFO_PCIE_GEN    = 84
-SZ_UAPI_INFO      = 88
-
-; struct fermi_dma_alloc (40 bytes)
-UALLOC_SIZE       = 0
-UALLOC_FLAGS      = 8
-UALLOC_HANDLE     = 12
-UALLOC_NPAGES     = 16
-UALLOC_MMAP_OFF   = 24
-UALLOC_FIRST_DMA  = 32
-SZ_UAPI_ALLOC     = 40
-
-; struct fermi_dma_pages (24 bytes)
-UPAGES_HANDLE     = 0
-UPAGES_START      = 4
-UPAGES_COUNT      = 8
-UPAGES_USER_PTR   = 16
-SZ_UAPI_PAGES     = 24
-
-; struct fermi_dma_free (8 bytes)
-UFREE_HANDLE      = 0
-SZ_UAPI_FREE      = 8
-
-; struct fermi_dma_export (16 bytes)
-UEXP_HANDLE       = 0
-UEXP_FLAGS        = 4
-UEXP_FD           = 8
-SZ_UAPI_EXPORT    = 16
-
-; struct fermi_irq_ctl (8 bytes)
-UICTL_ENABLE      = 0
-UICTL_MASK        = 4
-SZ_UAPI_IRQ_CTL   = 8
-
-; struct fermi_irq_wait (24 bytes)
-UIWAIT_MIN_SEQ    = 0
-UIWAIT_TMO_MS     = 8
-UIWAIT_LAST_INTR  = 12
-UIWAIT_IRQ_CNT    = 16
-SZ_UAPI_IRQ_WAIT  = 24
+include 'fermi_bridge_uapi.inc'

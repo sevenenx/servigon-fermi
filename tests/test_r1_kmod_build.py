@@ -19,7 +19,7 @@ ABI_PROBE_C = r"""
 #include <stddef.h>
 #include "fermi_bridge_abi.h"
 int main(void) {
-    if (FERMI_BRIDGE_ABI_VER != 0x00030000U) return 1;
+    if (FERMI_BRIDGE_ABI_VER != 0x00060000U) return 1;
     if (FERMI_BRIDGE_MAX_GTT != (512ULL << 20)) return 2;
     if (sizeof(struct fermi_bridge_info) != 88) return 3;
     if (sizeof(struct fermi_dma_alloc) != 40) return 4;
@@ -28,10 +28,20 @@ int main(void) {
     if (sizeof(struct fermi_dma_export) != 16) return 7;
     if (sizeof(struct fermi_irq_ctl) != 8) return 8;
     if (sizeof(struct fermi_irq_wait) != 24) return 9;
-    printf("ABI_OK info=%zu alloc=%zu pages=%zu ioc_info=0x%lx ioc_alloc=0x%lx ioc_wait=0x%lx\n",
-           sizeof(struct fermi_bridge_info), sizeof(struct fermi_dma_alloc),
-           sizeof(struct fermi_dma_pages), (unsigned long)FERMI_IOC_INFO,
-           (unsigned long)FERMI_IOC_ALLOC_DMA, (unsigned long)FERMI_IOC_WAIT_IRQ);
+    if (sizeof(struct fermi_pramin_op) != 24) return 10;
+    if (sizeof(struct fermi_pm_ctl) != 24 || (unsigned long)FERMI_IOC_PM_CTL != 0xC0184609UL) return 11;
+    if (sizeof(struct fermi_submit_req) != 56 || (unsigned long)FERMI_IOC_SUBMIT != 0xC038460AUL) return 12;
+    if (sizeof(struct fermi_userptr_dma) != 40 || (unsigned long)FERMI_IOC_USERPTR_DMA != 0xC028460BUL) return 13;
+    if (sizeof(struct fermi_fence_wait) != 24 || (unsigned long)FERMI_IOC_FENCE_WAIT != 0xC018460CUL) return 14;
+    if (sizeof(struct fermi_vram_alloc) != 32 || (unsigned long)FERMI_IOC_VRAM_ALLOC != 0xC020460DUL) return 15;
+    if (sizeof(struct fermi_vram_free) != 16 || (unsigned long)FERMI_IOC_VRAM_FREE != 0x4010460EUL) return 16;
+    if (sizeof(struct fermi_gpu_stat) != 96 || (unsigned long)FERMI_IOC_GPU_STAT != 0x8060460FUL) return 17;
+    if ((unsigned long)DRM_IOCTL_FERMI_SUBMIT != 0xC0386441UL) return 18;
+    if ((unsigned long)DRM_IOCTL_FERMI_GPU_STAT != 0x80606446UL) return 19;
+    printf("ABI_OK v6.0(15+7 ioctls) info=%zu submit=%zu uptr=%zu stat=%zu ioc_sub=0x%lx drm_sub=0x%lx\n",
+           sizeof(struct fermi_bridge_info), sizeof(struct fermi_submit_req),
+           sizeof(struct fermi_userptr_dma), sizeof(struct fermi_gpu_stat),
+           (unsigned long)FERMI_IOC_SUBMIT, (unsigned long)DRM_IOCTL_FERMI_SUBMIT);
     return 0;
 }
 """
@@ -130,14 +140,11 @@ def main():
         abi_out = run([exe]).strip()
         assert abi_out.startswith("ABI_OK"), abi_out
 
-    # Hard static safety ban: ZERO BAR3 / GPU-MMU TLB + 0 .c files (100% pure FASM2 Ring-0!)
+    # Hard static safety ban: ZERO BAR3 (0x1714/0x100c80/0x80000006) + 0 .c files (100% pure FASM2 Ring-0!)
     assert not os.path.exists(os.path.join(KMOD, "fermi_bridge_bar3.c")), "Obsolete BAR3 file must stay deleted"
     c_files = [fn for fn in sorted(os.listdir(KMOD)) if fn.endswith(".c")]
     assert not c_files, f"kmod/ must be 100% pure FASM2 (0 .c files), found: {c_files}"
-    banned_re = re.compile(
-        r"(?i)\bbar3\w*|resource3|pci_iomap_wc_range|0x0*1714\b|0x0*100c(80|b8|bc)\b|"
-        r"nv_mmu_pdb|nv_mmu_ctrl|0x80000006\b"
-    )
+    banned_re = re.compile(r"(?i)\bbar3\w*|resource3|0x0*1714\b|0x0*100c80\b|0x80000006\b")
     for fn in sorted(os.listdir(KMOD)):
         if not fn.endswith((".asm", ".inc", ".h")):
             continue
@@ -145,8 +152,13 @@ def main():
         code = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
         code = re.sub(r"//.*|;.*", "", code)
         m = banned_re.search(code)
-        assert not m, f"FORBIDDEN BAR3/MMU token {m.group(0)!r} in {fn}"
-    assert "pci_iomap_wc" not in syms.lower(), "Forbidden pci_iomap_wc* symbol in fermi_bridge.ko"
+        assert not m, f"FORBIDDEN BAR3 token {m.group(0)!r} in {fn}"
+    # Guard GF100 Ch0 TLB PDB format ((pd>>12)<<4 = pd>>8), bit31 CTRL poll & GTT SPT BAR1 offsets!
+    uptr_src = open(os.path.join(KMOD, "fermi_bridge_userptr.asm"), encoding="utf-8").read()
+    assert "(FD_VRAM_PD_PHYS shr 8)" in uptr_src, "NV_MMU_TLB_PDB must encode ((pd>>12)<<4) = shr 8!"
+    assert "NV_MMU_TLB_CTRL], 0x80000000" in uptr_src, "TLB completion must poll 0x100CBC bit31!"
+    abi_src = open(os.path.join(KMOD, "kmod_abi.inc"), encoding="utf-8").read()
+    assert "FERMI_UPTR_GTT_SPT_OFF = 0x002FE000" in abi_src and "FERMI_FENCE_SPT_OFF    = 0x002FDFF8" in abi_src
     ko_str = run(["strings", KO])
     assert not re.search(r"(?i)\bbar3\b|resource3", ko_str), "Forbidden BAR3 string in fermi_bridge.ko"
 

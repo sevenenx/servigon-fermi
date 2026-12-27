@@ -25,18 +25,18 @@ plobj k_gl_vendor
     db 'Fermi-Servigon', 0
 pendobj k_gl_vendor
 plobj k_gl_renderer
-    db 'NVIDIA GF108M (NVS 5400M, 0x9197 v4.0)', 0
+    db 'NVIDIA GF108M (NVS 5400M, 0x9197 v5.1)', 0
 pendobj k_gl_renderer
 plobj k_gl_version
-    db 'OpenGL ES 3.0 Fermi-Servigon 4.0', 0
+    db 'OpenGL ES 3.0 Fermi-Servigon 5.1', 0
 pendobj k_gl_version
 plobj k_gl_glsl
     db 'OpenGL ES GLSL ES 3.00', 0
 pendobj k_gl_glsl
 plobj k_gl_exts
-    db 'GL_OES_EGL_image GL_OES_EGL_image_external '
-    db 'GL_EXT_texture_format_BGRA8888 GL_OES_texture_float '
-    db 'GL_EXT_color_buffer_float', 0
+    db 'GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 '
+    db 'GL_OES_element_index_uint GL_EXT_texture_format_BGRA8888 '
+    db 'GL_OES_texture_float GL_EXT_color_buffer_float', 0
 pendobj k_gl_exts
 plobj k_gl_empty
     db 0
@@ -173,4 +173,5 @@ pendfunc glClear
 include 'libgles2_fermi_p2.inc'
 include 'libgles2_fermi_p3.inc'
 include 'libgles2_fermi_p4.inc'
+include 'libgles2_webgl2.inc'
 pic_noexec_stack

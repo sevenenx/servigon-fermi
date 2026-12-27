@@ -12,6 +12,7 @@ readonly WANT_VID="0x10de"
 readonly WANT_DID="0x0def"
 readonly HW_HELPER="/usr/local/libexec/fermi-hw"
 readonly DEVINIT_BIN="/usr/local/libexec/fermi-devinit"
+readonly ENGINIT_BIN="/usr/local/libexec/fermi-engine-init"
 readonly REBUILD_BIN="/usr/local/libexec/fermi-kmod-rebuild"
 readonly LOGBOOK_BIN="/usr/local/libexec/fermi-logbook"
 readonly BRIDGE_KO="/usr/local/libexec/fermi_bridge.ko"
@@ -74,6 +75,16 @@ lb phase "2/4 fermi-devinit"
 dev_out="$("$DEVINIT_BIN" "${PCI_SYS}/resource0" "$VBIOS_ROM")"
 log_sync "devinit: ${dev_out}"
 lb phase "2/4 devinit OK: ${dev_out}"
+
+# Step 2.5 (v6.0): One-shot Channel-0 + FECS/GPCCS + BAR1 setup BEFORE insmod fermi_bridge.ko
+# Exits immediately (0 background daemon!) so Ring-0 fermi_bridge.ko v6.0 owns GPU exclusively!
+if [[ -x "$ENGINIT_BIN" && -r "${PCI_SYS}/resource1_wc" ]]; then
+    log_sync "Step 2.5: one-shot Ring-0 Ch0/FECS pre-init (zero daemon)"
+    lb phase "2.5/4 fermi-engine-init (one-shot)"
+    "$ENGINIT_BIN" "${PCI_SYS}/resource0" "${PCI_SYS}/resource1_wc" /tmp/.fermi_boot_init.sock --live --init-only \
+        && log_sync "fermi-engine-init: OK (Ch0+FECS+BAR1 primed, 0 daemon)" \
+        || log_sync "WARN: fermi-engine-init non-zero (continuing safely into KMS)"
+fi
 
 # Step 3: Ensure vermagic matches running kernel, then load pure-PRAMIN fermi_bridge.ko
 krel="$(uname -r)"

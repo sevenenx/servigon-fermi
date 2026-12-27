@@ -36,7 +36,7 @@ fd_op_code_alloc:
     mov edi, ebx
     lea rsi, [ipc_chunk]
     mov rdx, r13
-    call sock_read_all
+    call fd_read_payload
     test rax, rax
     js .eof
     call fd_drain_sync
@@ -157,31 +157,39 @@ fd_dispatch_ext:
     je .d_gfree
     cmp eax, FIPC_OP_BRIDGE_INFO
     je .d_binfo
+    cmp eax, FIPC_OP_RESET_CHAN
+    je .d_rchan
+    cmp eax, FIPC_OP_WATCHDOG_TEST
+    je .d_wtest
+    cmp eax, FIPC_OP_DAEMON_ID
+    je .d_did
+    cmp eax, FIPC_OP_SHM_RING
+    je .d_shm
     mov eax, 2
     ret
 .d_alloc:  call fd_op_alloc
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_free:   call fd_op_free
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_code:   jmp fd_op_code_alloc
 .d_mem:    call fd_op_mem_info
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_drd:    call fd_op_disp_rd
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_dwr:    call fd_op_disp_wr
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_daux:   call fd_op_disp_aux
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_galloc: jmp fd_op_gtt_alloc
 .d_gfree:  call fd_op_gtt_free
-           xor eax, eax
-           ret
+           jmp .ret0
 .d_binfo:  call fd_op_bridge_info
-           xor eax, eax
+           jmp .ret0
+.d_rchan:  call fd_op_reset_chan
+           jmp .ret0
+.d_wtest:  call fd_op_watchdog_test
+           jmp .ret0
+.d_did:    call fd_op_daemon_id
+.ret0:     xor eax, eax
            ret
+.d_shm:    jmp fd_op_shm_ring

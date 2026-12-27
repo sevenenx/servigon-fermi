@@ -67,6 +67,9 @@
     call PLT.close
     pop rax
     jmp .ret
+.enodev_r0:
+    mov eax, -ENODEV
+    jmp .ret
 .ei: mov eax, -EINVAL
 .ret:
     add rsp, 200
@@ -103,6 +106,8 @@ pfunc fermi_gtt_free
 .rpc:
     test rbx, rbx
     jz .clr
+    cmp dword [rbx + OFF_FC_R0], 0
+    jne .clr
     mov rax, [r12 + GTT_VA]
     cmp rax, FERMI_VA_GTT_BASE
     jb .clr

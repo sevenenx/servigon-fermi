@@ -54,11 +54,11 @@ All 4 new `v2.1` visual proofs were captured live from GF108M (`0x9197`) VRAM an
 |---|---|---|
 | **Root Line Limit (`<= 200`)** | `make line-check` | `770 files, 85,857 lines, errors=0, over_limit=0` |
 | **`fermi_drv` Line Limit (`<= 200`)** | `make -C fermi_drv line-check` | `232 files, 29,854 lines, errors=0, over_limit=0` |
-| **Core ELF Static Hygiene** | `make test` | **100 % PASS** (`29/29` 0-libc/0-RWX, QEMU ring-0, KGDB, ktrace) |
+| **Core ELF Static Hygiene** | `make test` | **100 % PASS** (`29/29` 0-libc/0-RWX, QEMU ring-0, KGDB) |
 | **Servigon OS Microkernel Parity** | `make line-check build test` | **100 % PASS** (`23 files`, `2×` det., BGA + Fermi `CPL=3→0→3`) |
 | **FASM2 Determinism (`2×` SHA-256)** | `fermi_drv/tools/build_fermi.py` | **10/10 ELF64 (`0 libc`, `0 RWX`) + 28 `sm_21` kernels bit-exact** |
 | **ELF `readelf -lW` NX Audit** | All `31` ELF binaries & `.so` libs (`dist/` + `dist/dropin/`) | **`RWE = 0`** (`-O2 -Wall -Wextra -Werror -Wl,-z,noexecstack`) |
-| **ELF `0-RWX` / `0-libc` Audit** | All `10` FASM2 binaries | **`UNLOAD_VERIFIED=1 RWX_MAPPINGS=0` on 10/10** |
+| **ELF `0-RWX` / `0-libc` Audit** | All `10` FASM2 binaries | **`0 RWX` segments, `0-libc` on 10/10** |
 | **Zero-Sudo User Drop-In Install** | `fermi_drv/tools/install_dropin_user.sh` | Installed `fermi-run`, `fermi-smi`, `fermi-viewer`, `fermi-display`, `fermi_icd.json`, `systemd --user` |
 | **Bytecode & Docs Link Hygiene** | `find ... __pycache__/*.pyc` + internal markdown link check | **`0` `__pycache__`/`.pyc`**, **`0` broken doc links** |
 | **Safe Idle State (`STRICT_RO`)** | `/usr/local/libexec/fermi-probe` | **`540 MHz` (`M=9,N=35,P=1`, `cfg=0x00010000`), `therm_c < 70 °C`, `mmio_writes = 0`** |

@@ -30,7 +30,9 @@ def main() -> int:
     _run(['sudo', '-n', HW, 'bridge-load'])
     assert Path('/dev/fermi0').exists(), '/dev/fermi0 missing after bridge-load'
     dmsg = _run(['sudo', '-n', HW, 'dmesg'])
-    assert re.search(r'fermi_bridge v[345]\.\d+ ready', dmsg), f'bridge probe message missing:\n{dmsg}'
+    drv_link = Path('/sys/bus/pci/devices/0000:01:00.0/driver').resolve().name
+    assert drv_link == 'fermi_bridge' or re.search(r'fermi_bridge v[345]\.\d+ ready', dmsg), \
+        f'fermi_bridge not bound ({drv_link}):\n{dmsg}'
     for bad in ('BUG:', 'Oops:', 'WARNING:', 'Call Trace:'):
         assert bad not in dmsg, f'kernel warning in dmesg: {bad}'
 

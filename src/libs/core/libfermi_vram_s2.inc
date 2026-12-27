@@ -87,11 +87,37 @@ plfunc ensure_stage
 pendfunc ensure_stage
 
 pfunc fermi_write
+    cmp dword [rdi + OFF_FC_R0], 0
+    je .w_sock
+    xchg rsi, rdx
+    xor r8d, r8d
+    xor r9d, r9d
+    call PLT.fermi_v60_userptr_dma
+    pret
+.w_sock:
     push rbx
     push r12
     push r13
     push r14
     push r15
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov r14, rcx
+    cmp r14, 65536
+    jb .no_gtt_w
+    mov rax, FERMI_VA_GTT_BASE
+    cmp r12, rax
+    jae .no_gtt_w
+    call PLT.fermi_gtt_stage_write
+    cmp eax, 1
+    jne .ret
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    mov rcx, r14
+.no_gtt_w:
     mov rax, FERMI_VA_BAR1_HEAP
     cmp rsi, rax
     jb .staged
@@ -102,14 +128,10 @@ pfunc fermi_write
     call write_bar1
     jmp .ret
 .staged:
-    mov rbx, rdi
-    mov r12, rsi                ; gpu_va
-    mov r13, rdx                ; src
-    mov r14, rcx                ; size
     call ensure_stage
     test eax, eax
     jnz .ret
-    xor r15d, r15d              ; pos
+    xor r15d, r15d
 .l: cmp r15, r14
     jae .ok
     mov rcx, r14
@@ -120,29 +142,28 @@ pfunc fermi_write
 .c2: cmp rcx, 65536
     jbe .c3
     and rcx, -4096
-.c3: push rcx
+.c3: mov [rsp], rcx
     mov rdi, rbx
     mov rsi, [rbx + OFF_FC_STAGE]
     sub rsi, FERMI_VA_BAR1_HEAP
     lea rdx, [r13 + r15]
     call write_bar1
-    pop rcx
     test eax, eax
     jnz .ret
-    push rcx
+    mov rcx, [rsp]
     mov rdi, rbx
     mov rsi, [rbx + OFF_FC_STAGE]
     lea rdx, [r12 + r15]
     xor r8d, r8d
     xor r9d, r9d
     call fermi_dma_copy
-    pop rcx
     test eax, eax
     jnz .ret
-    add r15, rcx
+    add r15, [rsp]
     jmp .l
 .ok: xor eax, eax
 .ret:
+    add rsp, 8
     pop r15
     pop r14
     pop r13
@@ -150,19 +171,3 @@ pfunc fermi_write
     pop rbx
     pret
 pendfunc fermi_write
-
-pfunc fermi_read
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    mov rax, FERMI_VA_BAR1_HEAP
-    cmp rsi, rax
-    jb .staged
-    lea r8, [rsi + rcx]
-    cmp r8, FERMI_VA_BAR1_HEAP + FERMI_BAR1_BYTES
-    ja .staged
-    sub rsi, rax
-    call read_bar1
-    jmp .ret

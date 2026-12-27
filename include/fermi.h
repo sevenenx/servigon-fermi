@@ -21,40 +21,13 @@ extern "C" {
 
 typedef struct fermi_ctx fermi_ctx_t;
 
+typedef struct { uint32_t therm_c, mhz, boost; uint64_t heap_va, heap_bytes, total_vram_bytes; } fermi_info_t;
+typedef struct { uint32_t therm_c, mhz, dmas; uint64_t launches, gpu_ns; } fermi_stats_t;
 typedef struct {
-    uint32_t therm_c;
-    uint32_t mhz;
-    uint32_t boost;
-    uint64_t heap_va;
-    uint64_t heap_bytes;
-    uint64_t total_vram_bytes;
-} fermi_info_t;
-
-typedef struct {
-    uint32_t therm_c;
-    uint32_t mhz;
-    uint32_t dmas;
-    uint64_t launches;
-    uint64_t gpu_ns;
-} fermi_stats_t;
-
-typedef struct {
-    uint32_t therm_c;
-    uint32_t mhz;
-    uint32_t active_clients;
-    uint32_t pm_auto;
-    uint32_t boost_active;
-    uint64_t used_vram_bytes;
-    uint64_t total_vram_bytes;
+    uint32_t therm_c, mhz, active_clients, pm_auto, boost_active;
+    uint64_t used_vram_bytes, total_vram_bytes;
 } fermi_mem_info_t;
-
-typedef struct {
-    uint64_t v_va;
-    uint32_t v_bytes;
-    uint64_t i_va;
-    uint32_t i_bytes;
-    uint32_t i_count;
-} fermi_mesh_t;
+typedef struct { uint64_t v_va; uint32_t v_bytes; uint64_t i_va; uint32_t i_bytes, i_count; } fermi_mesh_t;
 
 typedef struct {
     fermi_mesh_t mesh;
@@ -94,6 +67,23 @@ int          fermi_stats(fermi_ctx_t *ctx, fermi_stats_t *out);
 int          fermi_mem_info(fermi_ctx_t *ctx, fermi_mem_info_t *out);
 int          fermi_boost(fermi_ctx_t *ctx, uint32_t mode);
 int          fermi_shutdown(fermi_ctx_t *ctx);
+
+#define FERMI_ABI_V51        0x0510U
+
+typedef struct {
+    uint32_t pid;
+    uint32_t abi_version;
+    uint64_t reset_count;
+} fermi_daemon_id_t;
+
+int          fermi_daemon_info(fermi_ctx_t *ctx, fermi_daemon_id_t *out);
+int          fermi_reset_chan(fermi_ctx_t *ctx, uint64_t *resets_out);
+int          fermi_watchdog_test(fermi_ctx_t *ctx, uint64_t *resets_out);
+void         fermi_3d_set_dirty_rect(fermi_ctx_t *ctx, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
+void         fermi_3d_swap_rt(fermi_3d_state_t *st);
+int          fermi_adv_detile_rect(fermi_ctx_t *ctx, uint64_t bl_va, uint64_t dst_lin_va,
+                                   uint32_t rt_w, uint32_t rt_h, uint32_t tm,
+                                   uint32_t x, uint32_t y, uint32_t rw, uint32_t rh);
 
 /* Unified 480 MiB VRAM allocator & DMA */
 uint64_t fermi_alloc(fermi_ctx_t *ctx, size_t size, size_t align, int prefer_upper);
@@ -177,8 +167,17 @@ int  fermi_prime_present_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t src_
                               uint32_t *dst_xrgb);
 int  fermi_prime_present_tiled_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t bl_va,
                                     uint32_t tile_mode, uint32_t *dst_xrgb);
+int  fermi_prime_present_dmabuf(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t bl_va,
+                                uint32_t tile_mode, int *dmabuf_fd_out, uint32_t *stride_out);
 int  fermi_prime_submit_async(fermi_ctx_t *ctx, fermi_prime_t *pm, uint64_t src_fb_va);
 int  fermi_prime_read_prev_xrgb(fermi_ctx_t *ctx, fermi_prime_t *pm, uint32_t *dst_xrgb);
+
+/* v6.0 Full Ring-0 Engine Direct API (/dev/fermi0 & /dev/dri/renderD*, zero daemon) */
+int  fermi_v60_is_ring0(fermi_ctx_t *ctx);
+int  fermi_v60_userptr_dma(fermi_ctx_t *ctx, void *user_ptr, uint64_t vram_va,
+                           size_t size, uint32_t dir, uint64_t *gpu_ns_out);
+int  fermi_v60_pm_ctl(fermi_ctx_t *ctx, uint32_t cmd, uint32_t *mhz_out,
+                      uint32_t *therm_out);
 
 #ifdef __cplusplus
 }

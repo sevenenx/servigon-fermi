@@ -21,6 +21,7 @@ hal_bar0_open_rw:
     mov qword [r12 + HAL_BAR0_FD], -1
     mov qword [r12 + HAL_BAR0_RW], 0
     mov qword [r12 + HAL_WR_COUNT], 0
+    mov qword [r12 + HAL_PRAMIN_FD], -1
     mov eax, SYS_OPEN
     mov esi, O_RDWR
     xor edx, edx

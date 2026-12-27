@@ -1,6 +1,47 @@
 ; =============================================================================
-; fermi_pramin_bulk.inc - Fast Race-Safe Bulk PRAMIN Copy & 4K Page Zero
+; fermi_pramin_bulk.inc - Fast Race-Safe Bulk PRAMIN Copy, wr64 & 4K Page Zero
 ; =============================================================================
+
+; pramin_wr64(rdi=hal_ctx, rsi=vram_addr, rdx=val64) -> eax (0=ok)
+pramin_wr64:
+    mov rax, qword [rdi + HAL_PRAMIN_FD]
+    test rax, rax
+    js .raw
+    sub rsp, 32
+    mov qword [rsp + 0], rsi
+    mov qword [rsp + 8], rdx
+    mov dword [rsp + 16], 2                  ; op = WR64 (single locked kernel ioctl!)
+    mov dword [rsp + 20], 0
+    mov edi, eax
+    mov esi, HAL_IOC_PRAMIN_OP
+    mov rdx, rsp
+    mov eax, HAL_SYS_IOCTL
+    syscall
+    add rsp, 32
+    test rax, rax
+    js .io_err
+    xor eax, eax
+    ret
+.io_err:
+    mov eax, -1
+    ret
+.raw:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    call pramin_wr32
+    mov rdi, rbx
+    lea rsi, [r12 + 4]
+    mov rdx, r13
+    shr rdx, 32
+    call pramin_wr32
+    pop r13
+    pop r12
+    pop rbx
+    ret
 
 ; pramin_copy_to_vram(rdi=hal_ctx, rsi=vram_dst, rdx=cpu_src, ecx=dwords)
 pramin_copy_to_vram:
@@ -35,8 +76,30 @@ pramin_copy_to_vram:
     ret
 
 ; pramin_zero_4k(rdi=hal_ctx, rsi=vram_4k_addr) -> eax (0=ok)
-; Fast single-window 4 KiB zero with post-page 0x1700 contention retry!
+; Uses locked Ring-0 FERMI_IOC_PRAMIN_OP (ZERO_4K) when HAL_PRAMIN_FD >= 0!
 pramin_zero_4k:
+    mov rax, qword [rdi + HAL_PRAMIN_FD]
+    test rax, rax
+    js .raw
+    sub rsp, 32
+    mov qword [rsp + 0], rsi
+    mov qword [rsp + 8], 0
+    mov dword [rsp + 16], 3                  ; op = ZERO_4K
+    mov dword [rsp + 20], 0
+    mov edi, eax
+    mov esi, HAL_IOC_PRAMIN_OP
+    mov rdx, rsp
+    mov eax, HAL_SYS_IOCTL
+    syscall
+    add rsp, 32
+    test rax, rax
+    js .zerr
+    xor eax, eax
+    ret
+.zerr:
+    mov eax, -1
+    ret
+.raw:
     push rbx
     push r12
     push r13

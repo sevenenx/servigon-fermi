@@ -18,8 +18,8 @@ fd_emit_fence_ts:
 .done:
     ret
 
-; fd_wait_fence(edi=wait_seq) -> eax (0=ok, -1=timeout)
-fd_wait_fence:
+; fd_wait_fence_raw(edi=wait_seq) -> eax (0=ok, -1=timeout; acyclic leaf!)
+fd_wait_fence_raw:
     push rbx
     push r12
     push r13
@@ -36,12 +36,10 @@ fd_wait_fence:
     jnz .fast
     cmp dword [fd_msi_armed], 0
     je .spin_uio
-    mov r13d, 50
+    mov r13d, 20
 .msi_lp:
     cmp dword [rbx + FD_BAR1_TS_OFF + 16], r12d
     je .ok
-    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
-    mov byte [rax + 0x088068], 0xFF          ; ensure GF108M MSI latch is armed
     mov rax, qword [fd_msi_seen]
     inc rax
     mov qword [gtt_io_buf + 0], rax          ; min_seq = seen + 1
@@ -89,18 +87,12 @@ fd_wait_fence:
     mov eax, -1
     jmp .out
 .ok:
-    cmp dword [fd_msi_armed], 0
-    je .ok_ret
-    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
-    mov byte [rax + 0x088068], 0xFF          ; re-arm GF108M MSI latch for next fence
-.ok_ret:
     xor eax, eax
 .out:
     pop r13
     pop r12
     pop rbx
     ret
-
 ; fd_gtt_free_client(edi=cid) - reaps all GTT buffers owned by dead client
 fd_gtt_free_client:
     push rbx
@@ -127,7 +119,6 @@ fd_gtt_free_client:
     pop r12
     pop rbx
     ret
-
 ; fd_op_bridge_info() - FIPC_OP_BRIDGE_INFO telemetry
 fd_op_bridge_info:
     push rbx

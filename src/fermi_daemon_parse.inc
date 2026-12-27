@@ -142,7 +142,7 @@ fd_parse_launch_req:
     mov edi, ebx
     lea rsi, [cb0_stage]
     mov edx, eax
-    call sock_read_all
+    call fd_read_payload
     test rax, rax
     js .eof
 .fill:

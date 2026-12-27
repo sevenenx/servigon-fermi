@@ -22,6 +22,9 @@ extrn fermi_hpd_stop
 extrn fermi_evo_init
 extrn fermi_evo_fini
 extrn fermi_dp_hpd_mask
+extrn fermi_drm_open
+extrn fermi_drm_postclose
+extrn fermi_drm_ioctls
 extrn drm_gem_begin_shadow_fb_access
 extrn drm_gem_end_shadow_fb_access
 extrn drm_atomic_helper_update_plane
@@ -153,15 +156,19 @@ kendobj fermi_drm_fops
 
 align 8
 klobj fermi_drm_driver
+    sfield fermi_drm_driver, OFF_DDRV_OPEN,      dq fermi_drm_open
+    sfield fermi_drm_driver, OFF_DDRV_POSTCLOSE, dq fermi_drm_postclose
     sfield fermi_drm_driver, OFF_DDRV_PRIME_IMP, dq drm_gem_shmem_prime_import_no_map
     sfield fermi_drm_driver, OFF_DDRV_PRIME_SG,  dq drm_gem_shmem_prime_import_sg_table
     sfield fermi_drm_driver, OFF_DDRV_DUMB,      dq drm_gem_shmem_dumb_create
-    sfield fermi_drm_driver, OFF_DDRV_MAJ,       dd 5
+    sfield fermi_drm_driver, OFF_DDRV_MAJ,       dd 6
     sfield fermi_drm_driver, OFF_DDRV_MIN,       dd 0
     sfield fermi_drm_driver, OFF_DDRV_PATCH,     dd 0
     sfield fermi_drm_driver, OFF_DDRV_NAME,      dq str_drm_name
     sfield fermi_drm_driver, OFF_DDRV_DESC,      dq str_drm_desc
     sfield fermi_drm_driver, OFF_DDRV_FEATS,     dd K_DRM_FEATS
+    sfield fermi_drm_driver, OFF_DDRV_IOCTLS,    dq fermi_drm_ioctls
+    sfield fermi_drm_driver, OFF_DDRV_NIOCTLS,   dd 7
     sfield fermi_drm_driver, OFF_DDRV_FOPS,      dq fermi_drm_fops
     send   fermi_drm_driver, SZ_DRM_DRIVER
 kendobj fermi_drm_driver

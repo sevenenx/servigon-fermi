@@ -81,6 +81,8 @@ pfunc fermi_gtt_alloc
     sub rsp, 200
     test rdi, rdi
     jz .ei
+    cmp dword [rdi + OFF_FC_R0], 0
+    jne .enodev_r0
     test rdx, rdx
     jz .ei
     test rsi, rsi

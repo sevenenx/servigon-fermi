@@ -24,9 +24,10 @@ from fasm2_elf_obj import assemble_obj
 from gen_kmod_offsets import generate as gen_offsets
 
 OBJ_MODULES = [
-    'vram', 'vram_init', 'fb', 'aux', 'i2c', 'probe', 'dp', 'sor',
-    'evo', 'evo_mode', 'irq', 'irq_wait', 'dma', 'dma_ioc', 'mmap',
-    'dmabuf', 'conn', 'kms', 'kms_init', 'ioctl', 'main',
+    'vram', 'vram_init', 'pramin', 'pm', 'vram_alloc', 'pfifo', 'userptr',
+    'fence', 'fb', 'aux', 'i2c', 'probe', 'dp', 'sor', 'evo', 'evo_mode',
+    'irq', 'irq_wait', 'dma', 'dma_ioc', 'mmap', 'dmabuf', 'conn', 'kms',
+    'kms_init', 'ioctl', 'main',
 ]
 
 

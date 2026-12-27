@@ -42,6 +42,9 @@ klfunc fermi_remove
     mov rdi, r12
     call PLT.pci_free_irq_vectors
 .unmap:
+    mov rdi, rbx
+    mov rsi, r12
+    call PLT.fermi_r0_res_fini
     mov rdi, r12
     mov rsi, [rbx + FDEV_BAR0]
     call PLT.pci_iounmap

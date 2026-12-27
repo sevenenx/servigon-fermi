@@ -51,6 +51,11 @@ klfunc fermi_probe
     jz .err_bar0
     mov [rbx + FDEV_BAR0], rax
     mov rdi, rbx
+    mov rsi, r12
+    call PLT.fermi_r0_res_init
+    test eax, eax
+    jnz .do_unmap_err
+    mov rdi, rbx
     xor esi, esi
     xor edx, edx
     call PLT.fermi_bridge_irq_set
@@ -75,6 +80,10 @@ klfunc fermi_probe
     test eax, eax
     jnz .free_msi
     mov dword [rbx + FDEV_MSI_EN], 1
+    mov rdi, rbx
+    mov esi, 1
+    xor edx, edx
+    call PLT.fermi_bridge_irq_set
     jmp .chrdev
 .free_msi:
     mov rdi, r12
@@ -163,6 +172,10 @@ klfunc fermi_probe
     mov rdi, r12
     call PLT.pci_free_irq_vectors
 .do_unmap:
+    mov rdi, rbx
+    mov rsi, r12
+    call PLT.fermi_r0_res_fini
+.do_unmap_err:
     mov rdi, r12
     mov rsi, [rbx + FDEV_BAR0]
     call PLT.pci_iounmap

@@ -65,6 +65,7 @@ k_dgemm_end:
 align 8
 cli_fd        dd -1
 cli_boost     dd 0
+cli_bench     dd 0
 cli_shutdn    dd 0
 cli_heap_va   dq 0
 bo_vram       rb BO_DESC_SZ

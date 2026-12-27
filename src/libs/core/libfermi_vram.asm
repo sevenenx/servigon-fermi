@@ -10,6 +10,9 @@ extrn fermi_rpc_noreply
 extrn fermi_flush_tx
 extrn fermi_sock_write
 extrn fermi_sock_read
+extrn fermi_gtt_stage_write
+extrn fermi_gtt_stage_read
+extrn fermi_v60_userptr_dma
 
 section '.text' executable align 16
 

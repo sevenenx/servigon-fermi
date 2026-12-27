@@ -1,4 +1,3 @@
-.no_kms:
     mov [rsp + UINFO_MSI_EN], eax
     mov eax, [rbx + FDEV_IRQ_NUM]
     mov [rsp + UINFO_IRQ_NUM], eax
@@ -56,6 +55,22 @@ klfunc fermi_ioctl
     je .ioc_irq_ctl
     cmp esi, FERMI_IOC_WAIT_IRQ
     je .ioc_wait
+    cmp esi, FERMI_IOC_PRAMIN_OP
+    je .ioc_pramin
+    cmp esi, FERMI_IOC_PM_CTL
+    je .ioc_pm
+    cmp esi, FERMI_IOC_SUBMIT
+    je .ioc_submit
+    cmp esi, FERMI_IOC_USERPTR_DMA
+    je .ioc_uptr
+    cmp esi, FERMI_IOC_FENCE_WAIT
+    je .ioc_fence
+    cmp esi, FERMI_IOC_VRAM_ALLOC
+    je .ioc_valloc
+    cmp esi, FERMI_IOC_VRAM_FREE
+    je .ioc_vfree
+    cmp esi, FERMI_IOC_GPU_STAT
+    je .ioc_stat
     mov rax, -ENOTTY
     jmp .ret
 .ioc_info:
@@ -98,6 +113,41 @@ klfunc fermi_ioctl
 .ioc_wait:
     mov rsi, rax
     call PLT.fermi_ioctl_wait_irq
+    jmp .ret
+.ioc_pramin:
+    mov rdi, [rbx + FCTX_FDEV]
+    mov rsi, rax
+    call PLT.fermi_ioctl_pramin
+    jmp .ret
+.ioc_pm:
+    mov rdi, [rbx + FCTX_FDEV]
+    mov rsi, rax
+    call PLT.fermi_ioctl_pm
+    jmp .ret
+.ioc_submit:
+    mov rsi, rax
+    call PLT.fermi_ioctl_submit
+    jmp .ret
+.ioc_uptr:
+    mov rsi, rax
+    call PLT.fermi_ioctl_userptr
+    jmp .ret
+.ioc_fence:
+    mov rsi, rax
+    call PLT.fermi_ioctl_fence_wait
+    jmp .ret
+.ioc_valloc:
+    mov rsi, rax
+    call PLT.fermi_ioctl_vram_alloc
+    jmp .ret
+.ioc_vfree:
+    mov rsi, rax
+    call PLT.fermi_ioctl_vram_free
+    jmp .ret
+.ioc_stat:
+    mov rdi, [rbx + FCTX_FDEV]
+    mov rsi, rax
+    call PLT.fermi_ioctl_gpu_stat
     jmp .ret
 .efault:
     mov rax, -EFAULT

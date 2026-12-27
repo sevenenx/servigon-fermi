@@ -10,18 +10,11 @@ kmod/Module.symvers
 kmod/modules.order
 kmod/kmod_offsets.inc
 kmod/kmod_offsets_ext.inc
-
-# Runtime traces, local machine hooks & logs
+build/
 logs/
 *.log
-.trace-cache/
-.trace.prev
-build/
 Makefile.local
-trace.conf
-trace.lock
-tools/trace_deep_gate.sh
-tools/*.t74pat
+AGENTS.md
 
 # Never commit dumped VBIOS ROMs or proprietary firmware
 *.rom
@@ -35,8 +28,3 @@ __pycache__/
 *.bak
 *.swp
 .DS_Store
-
-# Internal scratch notes
-PLAN_3B_3A.md
-docs/GPU_DRIVER_ENGINEERING_PLAYBOOK_V2.md
-docs/BENCHMARK_V50_100PCT_FASM2_SCORECARD.md

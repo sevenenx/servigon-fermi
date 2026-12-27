@@ -14,6 +14,10 @@ extrn fermi_close
 extrn fermi_mem_info
 extrn fermi_stats
 extrn fermi_bridge_stat
+extrn fermi_daemon_info
+extrn snprintf
+extrn readlink
+extrn strstr
 
 section '.rodata' align 8
 plobj k_env_sock
@@ -61,6 +65,9 @@ pendobj k_v084
 plobj k_v091
     db '0.91V', 0
 pendobj k_v091
+plobj k_br_r0
+    db 'Full Ring-0DRM', 0
+pendobj k_br_r0
 plobj k_br_msi
     db 'Ring-0 MSI/DMA', 0
 pendobj k_br_msi
@@ -70,23 +77,33 @@ pendobj k_br_dma
 plobj k_br_uio
     db 'Ring-3 UIO', 0
 pendobj k_br_uio
+plobj k_fmt_proc
+    db '/proc/%u/exe', 0
+pendobj k_fmt_proc
+plobj k_deleted
+    db ' (deleted)', 0
+pendobj k_deleted
+plobj k_warn_stale
+    db '[WARN] Stale/deleted fermi-daemon PID %u (ABI 0x%04x, expected 0x%04x) - run: make reload-daemon', 10, 0
+pendobj k_warn_stale
 plobj k_fmt_json
     db '{"device":"NVIDIA GF108M (NVS 5400M)","pci":"0000:01:00.0",'
     db '"mhz":%u,"therm_c":%u,"pm":"%s","clients":%u,'
     db '"vram_used_bytes":%llu,"vram_total_bytes":%llu,'
     db '"gtt_used_bytes":%llu,"gtt_total_bytes":%llu,'
     db '"bridge_active":%u,"msi_armed":%u,"irq_count":%llu,'
-    db '"launches":%llu,"dmas":%u,"gpu_ms":%.3f}', 10, 0
+    db '"launches":%llu,"dmas":%u,"gpu_ms":%.3f,'
+    db '"pid":%u,"abi":"0x%04x","resets":%llu,"stale":%u}', 10, 0
 pendobj k_fmt_json
 plobj k_fmt_tbl
     db '+-------------------------------------------------------------------------+', 10
-    db '| Fermi-Servigon SMI v5.0   Bridge: %-14s   100%% Pure FASM2     |', 10
+    db '| Fermi-Servigon SMI v6.0   Bridge: %-14s   100%% Pure FASM2     |', 10
     db '+-------------------------------+------------------+----------------------+', 10
     db '| GPU 0: NVIDIA GF108M NVS5400M | PCI 0000:01:00.0 | Arch: Fermi sm_21    |', 10
     db '| Clock: %4u MHz (%s) Power: %-11s | Temp: %2u C | Clients: %2u/16 |', 10
     db '| VRAM : %6.1f / %5.1f MiB     | Launches: %-6llu | DMAs: %-6u         |', 10
     db '| GTT  : %6.1f / %5.1f MiB     | MSI IRQs: %-6llu | Total: %5.1f MiB     |', 10
-    db '| GPU Active Time: %10.2f ms | Nouveau: 0%%      | RWX: 0               |', 10
+    db '| GPU Active Time: %10.2f ms | Resets: %-4llu     | RWX: 0  Nouveau: 0%%  |', 10
     db '+-------------------------------+------------------+----------------------+', 10, 0
 pendobj k_fmt_tbl
 align 8
@@ -100,15 +117,16 @@ pendobj k_inv_1e6
 section '.text' executable align 16
 
 ; int main(int argc, char **argv)
-; Locals (5 callee=40B, sub rsp, 152 -> 192B aligned):
-;  [rsp+0]=mi(40B), [rsp+40]=st(32B), [rsp+72]=br(40B), [rsp+112]=pm/vcore/br_str
+; Locals (5 callee=40B, sub rsp, 440 -> 480B 16B-aligned):
+;  [rsp+0]=mi(40B), [rsp+40]=st(32B), [rsp+72]=br(40B), [rsp+112]=did(16B),
+;  [rsp+128]=stale(4B), [rsp+136]=proc_path(48B), [rsp+184]=exe_link(256B)
 pfunc main
     push rbx
     push r12
     push r13
     push r14
     push r15
-    sub rsp, 152
+    sub rsp, 440
     mov r12d, edi               ; argc
     mov r13, rsi                ; argv
     lea rdi, [k_env_sock]
@@ -141,14 +159,14 @@ pfunc main
     inc ebx
     jmp .arg_loop
 .arg_done:
-    test r14, r14
-    jnz .do_open
-    lea r14, [k_def_sock]
-.do_open:
-    mov rdi, r14
+    mov rdi, r14                ; NULL -> auto-detect Full Ring-0 /dev/fermi0 -> XDG -> /tmp
     call PLT.fermi_open
     test rax, rax
     jnz .open_ok
+    test r14, r14
+    jnz .err_p
+    lea r14, [k_def_sock]
+.err_p:
     mov rax, [GOT.stderr]
     mov rdi, [rax]
     lea rsi, [k_err_conn]

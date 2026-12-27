@@ -90,3 +90,11 @@ GTT_HANDLE       = 16
 GTT_FD           = 20
 GTT_CPU          = 24
 SZ_FERMI_GTT     = 32
+
+; fermi_daemon_id_t (16 bytes, v5.1/v6.0)
+FIPC_ABI_V51     = 0x0510
+FIPC_ABI_V60     = 0x0600
+DID_PID          = 0
+DID_ABI          = 4
+DID_RESETS       = 8
+SZ_FERMI_DID     = 16

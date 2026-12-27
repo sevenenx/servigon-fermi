@@ -23,6 +23,15 @@ extrn fermi_dma_ioctl_pages
 extrn fermi_dma_ioctl_free
 extrn fermi_dmabuf_ioctl_export
 extrn fermi_ioctl_wait_irq
+extrn fermi_ioctl_pramin
+extrn fermi_ioctl_pm
+extrn fermi_ioctl_submit
+extrn fermi_ioctl_userptr
+extrn fermi_ioctl_fence_wait
+extrn fermi_ioctl_vram_alloc
+extrn fermi_ioctl_vram_free
+extrn fermi_ioctl_gpu_stat
+extrn fermi_vram_release_ctx
 extrn fermi_irq_read
 extrn fermi_irq_poll
 extrn fermi_dma_mmap
@@ -59,6 +68,7 @@ klfunc fermi_open
     mov [rbx + OFF_FILE_PRIV], rax
     lea rdi, [rax + FCTX_LOCK]
     call PLT.mutex_init_generic
+    lock inc dword [r12 + FDEV_CLIENTS]
     xor eax, eax
     jmp .ret
 .enodev:
@@ -84,6 +94,13 @@ klfunc fermi_release
     xor edx, edx
     call PLT.fermi_bridge_irq_set
 .rel_dma:
+    mov rax, [rbx + FCTX_FDEV]
+    test rax, rax
+    jz .rel_v
+    lock dec dword [rax + FDEV_CLIENTS]
+.rel_v:
+    mov rdi, rbx
+    call PLT.fermi_vram_release_ctx
     mov rdi, rbx
     call PLT.fermi_dma_release_all
     mov rdi, rbx
@@ -151,5 +168,7 @@ klfunc fermi_ioctl_info
     cmp dword [rbx + FDEV_KMS_ACTIVE], 0
     jz .no_kms
     or eax, 4
+.no_kms:
+    or eax, FERMI_CAP_V60_ALL
 
 include 'fermi_bridge_ioctl_p2.inc'

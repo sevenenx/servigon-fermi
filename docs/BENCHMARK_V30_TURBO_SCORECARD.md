@@ -62,7 +62,7 @@
 | **Root Line Limit (`<= 200`)** | `make line-check` | **`774` files, `86,544` lines, `errors=0`, `over_limit=0`** |
 | **`fermi_drv` + `kmod/` Line Limit (`<= 200`)** | `make -C fermi_drv line-check` | **`251` files, `32,587` lines, `errors=0`, `over_limit=0`** |
 | **Servigon OS Line Limit & Parity** | `make line-check build test` | **`23` files, `2,692` lines, 100 % PASS** |
-| **Core ELF `0-RWX` Static Audit** | `make test` + `g8-profile` | **100 % PASS (`10/10` `UNLOAD_VERIFIED=1 RWX_MAPPINGS=0`)** |
+| **Core ELF `0-RWX` Static Audit** | `make test` + `readelf -lW` | **100 % PASS (`10/10` `0 RWX` segments, `0-libc`)** |
 | **`fermi_drv` Full Live Matrix** | `test` + `G1–G6` + `M1–M6` + `D1–D7` + `test-v30` (`R1–R6`) | **100 % PASS on live GF108M silicon** |
 | **ELF `readelf -lW` NX Audit** | All `33` ELF binaries & `.so` libs (`dist/` + `dist/dropin/`) | **`RWE = 0`** (`-O2 -Wall -Wextra -Werror -Wl,-z,noexecstack`) |
 | **Kernel `dmesg` & Safety Audit** | `fermi-hw dmesg` + `lsmod` + PCI `00:02.0` | **`0` `BUG`/`Oops`/`WARNING`/`storm guard`**, **`0 % nouveau`**, **`i915` untouched** |

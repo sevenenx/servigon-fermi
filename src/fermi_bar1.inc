@@ -51,10 +51,10 @@ fermi_mmu_tlb_flush:
 .tlb_lp:
     push rcx
     mov rdi, rbx
-    mov esi, NV_PFB_MMU_TLB_STAT
+    mov esi, NV_PFB_MMU_TLB_TRIG
     call hal_mmio_rd32
     pop rcx
-    test eax, 0x8000
+    test eax, 0x80000000                     ; GF108 self-clears bit31 when TLB flush finishes!
     jz .tlb_ok
     pause
     dec ecx

@@ -2,11 +2,13 @@
 ; fermi_daemon_data.inc - MIT Falcon Blobs, Descriptors & IPC Buffers
 ; =============================================================================
 
-s_ready db 'fermi-daemon v3.0: READY (0% nouveau, 480M VRAM + 512M GTT, MSI-IRQ, 0x9197, poll() x16) sock=', 0
+s_ready db 'fermi-daemon v5.1: READY (0% nouveau, 480M VRAM + 512M GTT, MSI-IRQ, 0x9197, self-heal, poll() x16) sock=', 0
 s_exit  db 'fermi-daemon: SHUTDOWN clean (17 MHz deep idle restored)', 10, 0
+s_wdog  db 'fermi-daemon: WATCHDOG channel-0 soft-reset', 10, 0
 s_err   db 'fermi-daemon: FAIL code=', 0
 s_nl    db 10, 0
 s_dev_fermi0 db '/dev/fermi0', 0
+s_shm_name   db 'fermi_ring', 0
 
 align 8
 fd_zero_pages:
@@ -45,7 +47,9 @@ fw_gr_tables_end:
 
 align 8
 sock_path_ptr    dq 0
+sock2_path_ptr   dq 0
 srv_fd           dd -1
+srv_fd2          dd -1
 fd_ib_put        dd 0
 fd_pb_slot       dd 0
 fd_3d_slot       dd 0
@@ -68,10 +72,24 @@ fd_stat_launches dq 0
 fd_stat_dmas     dq 0
 fd_stat_gpu_ns   dq 0
 fd_bridge_fd     dd -1
+fd_bridge_caps   dd 0
 fd_msi_armed     dd 0
 fd_msi_seen      dq 0
 fd_gtt_used      dq 0
 fd_msi_wake_ns   dd 0
+fd_sig_fd        dd -1
+fd_recovering    dd 0
+fd_last_pgraph_st  dd 0
+fd_last_pfifo_intr dd 0
+fd_ring_efd        dd -1
+fd_shm_active      dd 0
+fd_init_only       dd 0
+align 8
+fd_stat_resets   dq 0
+fd_shm_rd_ptr    dq 0
+fd_shm_rd_rem    dq 0
+fd_shm_tab       rq 17
+efd_tmp          dq 0
 
 dma_desc   rb 24
 fd_cp_desc rb 64
@@ -83,6 +101,7 @@ srv_addr   rb 112
 cb0_stage  rb 256
 bar1_ctx   rb BAR1_CTX_SIZE
 hal_ctx    rb HAL_CTX_SIZE
-poll_fds   rb 136                            ; 17 x struct pollfd (srv + 16 clients)
+poll_fds   rb 160                            ; 20 x struct pollfd (srv+16cli+sig+efd+srv2)
+sig_info_buf rb 128                          ; signalfd_siginfo buffer
 fd_alloc_tab rb 6144                         ; 256 x 24B multi-client VRAM+Code table
 ipc_chunk  rb 262144                         ; 256 KiB streaming IPC bounce buffer

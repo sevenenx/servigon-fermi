@@ -55,15 +55,16 @@ plobj k_egl_vendor
     db 'Fermi-Servigon', 0
 pendobj k_egl_vendor
 plobj k_egl_version
-    db '1.5 Fermi-Servigon GF108M', 0
+    db '1.5 Fermi-Servigon GF108M v5.1', 0
 pendobj k_egl_version
 plobj k_egl_apis
     db 'OpenGL_ES OpenGL', 0
 pendobj k_egl_apis
 plobj k_egl_exts
-    db 'EGL_KHR_platform_gbm EGL_MESA_platform_gbm EGL_KHR_image_base '
-    db 'EGL_EXT_image_dma_buf_import EGL_EXT_image_dma_buf_import_modifiers '
-    db 'EGL_KHR_create_context EGL_KHR_surfaceless_context', 0
+    db 'EGL_KHR_platform_gbm EGL_MESA_platform_gbm EGL_KHR_platform_wayland '
+    db 'EGL_EXT_platform_wayland EGL_KHR_image_base EGL_EXT_image_dma_buf_import '
+    db 'EGL_EXT_image_dma_buf_import_modifiers EGL_KHR_create_context '
+    db 'EGL_KHR_surfaceless_context', 0
 pendobj k_egl_exts
 plobj k_empty
     db 0

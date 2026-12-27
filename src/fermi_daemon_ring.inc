@@ -1,9 +1,5 @@
-; =============================================================================
 ; fermi_daemon_ring.inc - 252-Slot BAR1-WC Async Ring, LPT Filler & Therm Guard
-; =============================================================================
-
-; fd_fill_lpt(rdi=lpt_vram, rsi=vram_phys_base, edx=start_idx, ecx=count)
-; fd_fill_lpt_kind(..., r8d=pte_storage_kind) - kind=0x00 linear, 0xFE BL, 0x7B Z32
+; fd_fill_lpt / fd_fill_lpt_kind(rdi=lpt, rsi=phys, edx=idx, ecx=cnt, r8d=kind)
 fd_fill_lpt:
     xor r8d, r8d
 fd_fill_lpt_kind:
@@ -100,6 +96,7 @@ fd_check_therm_guard:
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_exit_deep_idle                  ; wake 17 MHz -> 540 MHz (< 0.1 ms)
+    call fd_sync_msi_seen                    ; atomic MMIO barrier + MSI resync
 .no_wake:
     cmp dword [fd_pm_auto], 0
     je .ok
@@ -111,7 +108,7 @@ fd_check_therm_guard:
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_boost_turbo
-    ret
+    jmp fd_sync_msi_seen
 .chk_throt:
     cmp dword [clk_boost_active], 0
     je .ok
@@ -121,29 +118,31 @@ fd_check_therm_guard:
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_restore_safe
+    jmp fd_sync_msi_seen
 .ok:
     ret
-
-; fd_pm_on_tick() - 500 ms idle tick: 1575 -> 540 (1.5s) -> 17 MHz DEEP_IDLE (+2.0s)
+; fd_pm_on_tick() - 500 ms idle tick: 1575 -> 540 (1.5s) -> 17 MHz (+2.0s)
 fd_pm_on_tick:
     cmp dword [fd_pm_auto], 0
     je .ret
     inc dword [fd_idle_ticks]
     cmp dword [clk_boost_active], 0
     je .chk_deep
-    cmp dword [fd_idle_ticks], 3             ; 3 x 500 ms = 1.5 s: 1575 -> 540 MHz
+    cmp dword [fd_idle_ticks], 3
     jb .ret
     mov dword [fd_idle_ticks], 0
+    call fd_drain_sync
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_restore_safe
-    ret
+    jmp fd_sync_msi_seen
 .chk_deep:
     cmp dword [clk_low_idle], 0
     jne .ret
-    cmp dword [fd_idle_ticks], 4             ; 4 x 500 ms = 2.0 s: 540 -> 17 MHz @ 0.8375V
+    cmp dword [fd_idle_ticks], 4
     jb .ret
     mov dword [fd_idle_ticks], 0
+    call fd_drain_sync
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_enter_deep_idle

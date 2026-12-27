@@ -29,7 +29,7 @@ NV_HOST_SEM_SEQUENCE   = 0x0018
 NV_HOST_SEM_TRIGGER    = 0x001C
 NV_HOST_SEM_REL_SHORT  = 0x01000002          ; ACTION=RELEASE(2) | SHORT(bit24)
 
-; pfifo_reset_hw(rdi=hal_ctx) - stops ch0 & pulses PFIFO bit 8 in PMC_ENABLE
+; pfifo_reset_hw(rdi=hal_ctx) - stops ch0 & pulses PGRAPH+PFIFO (0x1100) cleanly!
 pfifo_reset_hw:
     push rbx
     mov rbx, rdi
@@ -49,7 +49,7 @@ pfifo_reset_hw:
     call hal_mmio_rd32
     push rax
     mov edx, eax
-    and edx, not 0x0100
+    and edx, not 0x1100                      ; reset BOTH PGRAPH(12) + PFIFO(8) before PT zero!
     mov rdi, rbx
     mov esi, NV_PMC_ENABLE
     call hal_mmio_wr32
@@ -59,7 +59,7 @@ pfifo_reset_hw:
     dec ecx
     jnz .d1
     pop rdx
-    or edx, 0x0100
+    or edx, 0x1100
     mov rdi, rbx
     mov esi, NV_PMC_ENABLE
     call hal_mmio_wr32
@@ -68,6 +68,10 @@ pfifo_reset_hw:
     pause
     dec ecx
     jnz .d2
+    mov rdi, rbx
+    mov esi, NV_PFIFO_INTR
+    mov edx, 0xFFFFFFFF                      ; clear any latched PFIFO/MMU fault bits
+    call hal_mmio_wr32
     pop rbx
     ret
 

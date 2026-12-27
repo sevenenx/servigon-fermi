@@ -2,11 +2,9 @@
 ; fermi_daemon_push3d.inc - 0x9197 3D Raw Pushbuffer Executor (FIPC_OP_PUSH_RAW)
 ; =============================================================================
 
-; fd_submit_raw_buf(rdi=pb_end, rsi=va_base, edx=wait_seq) -> eax (0=ok, -1=tmo)
-fd_submit_raw_buf:
+; fd_submit_raw_common(rdi=pb_end, rsi=va_base) - rings GPFIFO doorbell for 3D_PB
+fd_submit_raw_common:
     push rbx
-    push r12
-    mov r12d, edx
     mov rax, qword [bar1_ctx + BAR1_BASE]
     add rax, FD_BAR1_3DPB_OFF
     sub rdi, rax
@@ -30,10 +28,27 @@ fd_submit_raw_buf:
     lea rdi, [hal_ctx]
     mov esi, NV_PMC_BOOT_0
     call hal_mmio_rd32
+    pop rbx
+    ret
+
+; fd_submit_raw_buf(rdi=pb_end, rsi=va_base, edx=wait_seq) -> eax (0=ok, -1=tmo)
+fd_submit_raw_buf:
+    push r12
+    mov r12d, edx
+    call fd_submit_raw_common
     mov edi, r12d
     call fd_wait_fence
     pop r12
-    pop rbx
+    ret
+
+; fd_submit_raw_buf_norec(rdi=pb_end, rsi=va_base, edx=wait_seq) -> acyclic init/heal!
+fd_submit_raw_buf_norec:
+    push r12
+    mov r12d, edx
+    call fd_submit_raw_common
+    mov edi, r12d
+    call fd_wait_fence_raw
+    pop r12
     ret
 
 ; fd_exec_push_raw(edi=client_fd) -> eax (0=ok, -99=eof)
@@ -51,7 +66,7 @@ fd_exec_push_raw:
     lea rsi, [ipc_chunk]
     mov edx, r13d
     shl edx, 2
-    call sock_read_all
+    call fd_read_payload
     test rax, rax
     js .eof
     call fd_check_therm_guard

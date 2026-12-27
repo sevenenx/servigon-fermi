@@ -38,6 +38,8 @@ include 'fermi_daemon_disp.inc'
 include 'fermi_daemon_gtt.inc'
 include 'fermi_daemon_gtt_ops.inc'
 include 'fermi_daemon_msi.inc'
+include 'fermi_daemon_heal.inc'
+include 'fermi_daemon_shm.inc'
 include 'fermi_daemon_alloc_ext.inc'
 include 'fermi_daemon_ops.inc'
 include 'fermi_daemon_poll.inc'
@@ -50,19 +52,44 @@ _start:
     mov rax, [rsp + 32]                      ; argv[3] = sock_path
     mov qword [sock_path_ptr], rax
     xor edx, edx
-    cmp qword [rsp], 5
-    jb .init
-    mov rax, [rsp + 40]
+    mov rcx, 4
+.argv_lp:
+    cmp rcx, qword [rsp]
+    jae .init
+    mov rax, [rsp + 8 + rcx*8]
     cmp word [rax], '--'
-    jne .init
+    jne .argv_nx
     cmp byte [rax + 2], 'l'
-    jne .init
+    jne .chk_io
     mov edx, 1
-.init:
-    call fd_init_hw
+    jmp .argv_nx
+.chk_io: cmp byte [rax + 2], 'i'
+    jne .chk_xdg
+    mov dword [fd_init_only], 1
+    jmp .argv_nx
+.chk_xdg: cmp byte [rax + 2], 'x'
+    jne .argv_nx
+    lea r8, [rcx + 1]
+    cmp r8, qword [rsp]
+    jae .argv_nx
+    inc rcx
+    mov rax, [rsp + 8 + rcx*8]
+    mov qword [sock2_path_ptr], rax
+.argv_nx: inc rcx
+    jmp .argv_lp
+.init: call fd_init_hw
     test eax, eax
     jnz .die_eax
-    test r15d, r15d
+    cmp dword [fd_init_only], 0
+    je .live_srv
+    lea rdi, [bar1_ctx]
+    call hal_bar1_close
+    lea rdi, [hal_ctx]
+    call hal_bar0_close
+    mov eax, SYS_EXIT
+    xor edi, edi
+    syscall
+.live_srv: test r15d, r15d
     jz .no_auto_pm
     mov dword [fd_pm_auto], 1                ; auto PowerMizer in live daemon mode
 .no_auto_pm:
@@ -100,10 +127,30 @@ _start:
     call io_puts
     lea rdi, [s_nl]
     call io_puts
+    call fd_sig_init
+    call fd_shm_init
+    call fd_bind_sock2                       ; optional --xdg-sock dual listener
     call fd_poll_loop
 .shutdown:
+    call fd_close_sock2
+    cmp dword [fd_ring_efd], 0
+    jl .no_efd
+    mov eax, SYS_CLOSE
+    mov edi, dword [fd_ring_efd]
+    syscall
+    mov dword [fd_ring_efd], -1
+.no_efd:
+    cmp dword [fd_sig_fd], 0
+    jl .no_sfd
+    mov eax, SYS_CLOSE
+    mov edi, dword [fd_sig_fd]
+    syscall
+    mov dword [fd_sig_fd], -1
+.no_sfd:
     test r15d, r15d
     jz .no_rest
+    lea rdi, [hal_ctx]
+    call pfifo_reset_hw                      ; cleanly unbind Ch0 + quiesce PGRAPH before idle!
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_enter_deep_idle                 ; park GF108M at 17 MHz / 0.8375 V on exit!

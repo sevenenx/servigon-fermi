@@ -13,13 +13,47 @@ fd_poll_loop:
     mov ecx, 1
 .init_lp:
     cmp ecx, 17
-    jae .loop
+    jae .init_sig
     mov dword [poll_fds + rcx*8], -1
     mov word [poll_fds + rcx*8 + 4], POLLIN
     mov word [poll_fds + rcx*8 + 6], 0
     inc ecx
     jmp .init_lp
+.init_sig:
+    mov eax, dword [fd_sig_fd]               ; slot 17 = signalfd4 (SIGINT/SIGTERM)
+    mov dword [poll_fds + 17*8], eax
+    mov word [poll_fds + 17*8 + 4], POLLIN
+    mov word [poll_fds + 17*8 + 6], 0
+    mov eax, dword [fd_ring_efd]             ; slot 18 = eventfd2 (SHM doorbell)
+    mov dword [poll_fds + 18*8], eax
+    mov word [poll_fds + 18*8 + 4], POLLIN
+    mov word [poll_fds + 18*8 + 6], 0
+    mov eax, dword [srv_fd2]                 ; slot 19 = optional XDG dual socket
+    mov dword [poll_fds + 19*8], eax
+    mov word [poll_fds + 19*8 + 4], POLLIN
+    mov word [poll_fds + 19*8 + 6], 0
 .loop:
+    cmp dword [fd_shm_active], 0
+    je .prep_poll
+    xor edi, edi
+    call fd_shm_set_sleep                    ; awake: fast zero-syscall burst!
+    mov r12d, 1024
+.shm_spin:
+    call fd_shm_drain_all
+    test eax, eax
+    jz .shm_pause
+    mov r12d, 1024                           ; reset spin window while burst active!
+    jmp .shm_spin
+.shm_pause:
+    pause
+    dec r12d
+    jnz .shm_spin
+    mov edi, 1
+    call fd_shm_set_sleep                    ; sleep: Dekker mfence + final check!
+    call fd_shm_drain_all
+    test eax, eax
+    jnz .loop
+.prep_poll:
     mov edx, -1
     cmp dword [fd_pm_auto], 0
     je .do_poll
@@ -32,7 +66,7 @@ fd_poll_loop:
 .do_poll:
     mov eax, SYS_POLL
     lea rdi, [poll_fds]
-    mov esi, 17
+    mov esi, 20
     syscall
     cmp rax, -4                              ; EINTR
     je .loop
@@ -42,33 +76,38 @@ fd_poll_loop:
     call fd_pm_on_tick
     jmp .loop
 .has_ev:
-    test word [poll_fds + 6], POLLIN
-    jz .chk_clients
-    mov eax, SYS_ACCEPT
-    mov edi, dword [srv_fd]
-    xor esi, esi
-    xor edx, edx
+    test word [poll_fds + 17*8 + 6], POLLIN
+    jz .chk_efd
+    mov eax, SYS_READ
+    mov edi, dword [fd_sig_fd]
+    lea rsi, [sig_info_buf]
+    mov edx, 128
     syscall
     test rax, rax
-    js .chk_clients
-    mov r12d, eax
-    mov ecx, 1
-.find_slot:
-    cmp ecx, 17
-    jae .drop_cli
-    cmp dword [poll_fds + rcx*8], -1
-    je .put_slot
-    inc ecx
-    jmp .find_slot
-.put_slot:
-    mov dword [poll_fds + rcx*8], r12d
-    mov word [poll_fds + rcx*8 + 4], POLLIN
-    mov word [poll_fds + rcx*8 + 6], 0
-    jmp .chk_clients
-.drop_cli:
-    mov eax, SYS_CLOSE
-    mov edi, r12d
+    js .chk_efd
+    call fd_drain_sync                       ; clean < 5 ms SIGTERM/SIGINT shutdown!
+    jmp .done
+.chk_efd:
+    test word [poll_fds + 18*8 + 6], POLLIN
+    jz .chk_accept
+    mov eax, SYS_READ
+    mov edi, dword [fd_ring_efd]
+    lea rsi, [efd_tmp]
+    mov edx, 8
     syscall
+    test rax, rax
+    js .chk_accept
+    call fd_shm_drain_all
+.chk_accept:
+    test word [poll_fds + 6], POLLIN
+    jz .chk_accept2
+    mov edi, dword [srv_fd]
+    call fd_accept_one
+.chk_accept2:
+    test word [poll_fds + 19*8 + 6], POLLIN
+    jz .chk_clients
+    mov edi, dword [srv_fd2]
+    call fd_accept_one
 .chk_clients:
     mov ebx, 1
 .cli_lp:
@@ -115,4 +154,33 @@ fd_poll_loop:
 .ret:
     pop r12
     pop rbx
+    ret
+
+; fd_accept_one(edi=listen_fd) - accepts client into slots 1..16
+fd_accept_one:
+    mov eax, SYS_ACCEPT
+    xor esi, esi
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .out
+    mov r8d, eax
+    mov ecx, 1
+.find:
+    cmp ecx, 17
+    jae .drop
+    cmp dword [poll_fds + rcx*8], -1
+    je .put
+    inc ecx
+    jmp .find
+.put:
+    mov dword [poll_fds + rcx*8], r8d
+    mov word [poll_fds + rcx*8 + 4], POLLIN
+    mov word [poll_fds + rcx*8 + 6], 0
+    ret
+.drop:
+    mov eax, SYS_CLOSE
+    mov edi, r8d
+    syscall
+.out:
     ret

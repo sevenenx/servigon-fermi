@@ -38,11 +38,15 @@ pfunc fermi_3d_render_custom
     push r13
     push r14
     push r15
-    sub rsp, 40                 ; [0]=ctx, [8]=count, [16]=pb
-    mov [rsp], rdi              ; ctx
-    mov r12, rsi                ; st
-    mov r13, rdx                ; draws
-    mov [rsp + 8], ecx          ; count
+    sub rsp, 56                 ; [0]=ctx, [8]=count, [16]=pb, [24]=last_vp, [28]=last_fp, [32]=last_tex, [36]=last_flg
+    mov [rsp], rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov [rsp + 8], ecx
+    mov dword [rsp + 24], -1
+    mov dword [rsp + 28], -1
+    mov dword [rsp + 32], -1
+    mov dword [rsp + 36], -1
     lea r15, [rdi + OFF_FC_PB]
     mov [rsp + 16], r15
     mov eax, [r12 + OFF_3D_W]
@@ -101,6 +105,23 @@ pfunc fermi_3d_render_custom
     pb_inc SUBCH_3D, 0x0C00, 2
     pb_w edx
     pb_w esi
+    ; v5.1 2D Dirty-Rect Scissor-Clear (when ctx->dirty_rect.w > 0 && h > 0)
+    mov rdi, [rsp]
+    mov eax, [rdi + OFF_FC_DRECT + 8]
+    test eax, eax
+    jz .full_scis
+    mov ecx, [rdi + OFF_FC_DRECT + 12]
+    test ecx, ecx
+    jz .full_scis
+    mov edx, [rdi + OFF_FC_DRECT + 0]
+    add eax, edx
+    shl eax, 16
+    or edx, eax                 ; x | ((x+rw) << 16)
+    mov esi, [rdi + OFF_FC_DRECT + 4]
+    add ecx, esi
+    shl ecx, 16
+    or esi, ecx                 ; y | ((y+rh) << 16)
+.full_scis:
     pb_inc SUBCH_3D, 0x0E00, 3
     pb_w 1
     pb_w edx

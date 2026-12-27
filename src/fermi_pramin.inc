@@ -1,7 +1,8 @@
 ; =============================================================================
 ; fermi_pramin.inc - Race-Safe 100% VRAM-Only PRAMIN Window Engine (GF100/GF108)
-; Post-op 0x1700 + readback check prevents corruption when Ring-0 KMS
-; (fermi_bridge_vram) concurrently repaints live dual DP at 60 FPS!
+; v5.1: When HAL_PRAMIN_FD >= 0 (fermi_bridge.ko v5.1+), ALL PRAMIN ops execute
+; via Ring-0 mutex-locked FERMI_IOC_PRAMIN_OP (ZERO direct Ring-3 0x1700 access!).
+; Fallback for legacy/UIO/mock mode uses polite retry-safe BAR0 window access.
 ; =============================================================================
 
 ; pramin_select_vram(rdi=hal_ctx, rsi=vram_addr) -> eax=bar0_offset (or -1)
@@ -32,15 +33,38 @@ pramin_select_vram:
     pop rbx
     ret
 
-; pramin_rd32(rdi=hal_ctx, rsi=vram_addr) -> eax (retry-safe vs Ring-0 KMS)
+; pramin_rd32(rdi=hal_ctx, rsi=vram_addr) -> eax
 pramin_rd32:
+    mov rax, qword [rdi + HAL_PRAMIN_FD]
+    test rax, rax
+    js .raw
+    sub rsp, 32
+    mov qword [rsp + 0], rsi                 ; vram_addr
+    mov qword [rsp + 8], 0                   ; val64
+    mov dword [rsp + 16], 0                  ; op = RD32
+    mov dword [rsp + 20], 0                  ; flags
+    mov edi, eax
+    mov esi, HAL_IOC_PRAMIN_OP
+    mov rdx, rsp
+    mov eax, HAL_SYS_IOCTL
+    syscall
+    mov ecx, dword [rsp + 8]
+    add rsp, 32
+    test rax, rax
+    js .io_err
+    mov eax, ecx
+    ret
+.io_err:
+    mov eax, 0xFFFFFFFF
+    ret
+.raw:
     push rbx
     push r12
     push r13
     push r14
     mov rbx, rdi
     mov r12, rsi
-    mov r13d, 16384                          ; outlasts any Ring-0 60 Hz KMS burst
+    mov r13d, 16384
 .retry:
     mov rdi, rbx
     mov rsi, r12
@@ -72,8 +96,31 @@ pramin_rd32:
     pop rbx
     ret
 
-; pramin_wr32(rdi=hal_ctx, rsi=vram_addr, edx=val) -> eax (0=ok, retry-safe)
+; pramin_wr32(rdi=hal_ctx, rsi=vram_addr, edx=val) -> eax (0=ok)
 pramin_wr32:
+    mov rax, qword [rdi + HAL_PRAMIN_FD]
+    test rax, rax
+    js .raw
+    sub rsp, 32
+    mov qword [rsp + 0], rsi
+    mov edx, edx
+    mov qword [rsp + 8], rdx
+    mov dword [rsp + 16], 1                  ; op = WR32
+    mov dword [rsp + 20], 0
+    mov edi, eax
+    mov esi, HAL_IOC_PRAMIN_OP
+    mov rdx, rsp
+    mov eax, HAL_SYS_IOCTL
+    syscall
+    add rsp, 32
+    test rax, rax
+    js .io_err
+    xor eax, eax
+    ret
+.io_err:
+    mov eax, -1
+    ret
+.raw:
     push rbx
     push r12
     push r13
@@ -82,7 +129,7 @@ pramin_wr32:
     mov rbx, rdi
     mov r12, rsi
     mov r13d, edx
-    mov r14d, 16384                          ; outlasts any Ring-0 60 Hz KMS burst
+    mov r14d, 16384
 .retry:
     mov rdi, rbx
     mov rsi, r12
@@ -119,25 +166,6 @@ pramin_wr32:
 .out:
     pop r15
     pop r14
-    pop r13
-    pop r12
-    pop rbx
-    ret
-
-; pramin_wr64(rdi=hal_ctx, rsi=vram_addr, rdx=val64) -> eax
-pramin_wr64:
-    push rbx
-    push r12
-    push r13
-    mov rbx, rdi
-    mov r12, rsi
-    mov r13, rdx
-    call pramin_wr32
-    mov rdi, rbx
-    lea rsi, [r12 + 4]
-    mov rdx, r13
-    shr rdx, 32
-    call pramin_wr32
     pop r13
     pop r12
     pop rbx

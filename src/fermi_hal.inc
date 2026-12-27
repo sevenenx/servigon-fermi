@@ -16,7 +16,11 @@ HAL_DMA_USED    = 48     ; qword current bump offset
 HAL_DMA_CAP     = 56     ; qword total DMA arena bytes
 HAL_IRQ_FD      = 64     ; qword eventfd / irq handle (-1 if polling)
 HAL_WR_COUNT    = 72     ; qword total MMIO writes issued (audit counter)
-HAL_CTX_SIZE    = 80
+HAL_PRAMIN_FD   = 80     ; qword /dev/fermi0 fd if Ring-0 locked PRAMIN available (-1 else)
+HAL_CTX_SIZE    = 88
+
+HAL_SYS_IOCTL        = 16
+HAL_IOC_PRAMIN_OP    = 0xC0184608            ; _IOWR('F', 8, struct fermi_pramin_op)
 
 ; hal_bar0_open_ro(rdi=path, rsi=map_len, rdx=hal_ctx) -> rax (0=ok, <0=errno)
 ; Guarantees strict read-only open(O_RDONLY) + mmap(PROT_READ, MAP_SHARED).
@@ -31,6 +35,7 @@ hal_bar0_open_ro:
     mov qword [r12 + HAL_BAR0_FD], -1
     mov qword [r12 + HAL_BAR0_RW], 0
     mov qword [r12 + HAL_WR_COUNT], 0
+    mov qword [r12 + HAL_PRAMIN_FD], -1
     mov eax, SYS_OPEN
     mov esi, O_RDONLY
     xor edx, edx

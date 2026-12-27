@@ -142,6 +142,9 @@ fd_free_client:
     inc ecx
     jmp .lp
 .done:
+    push rdi
+    call fd_shm_free_client
+    pop rdi
     jmp fd_gtt_free_client
 
 ; fd_op_alloc() -> fills ipc_rep (q0=gpu_va, q1=size)

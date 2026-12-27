@@ -3,7 +3,7 @@ LOC05 ?= $(shell command -v loc0.5 2>/dev/null || true)
 LOC4 ?= $(shell command -v loc4 2>/dev/null || true)
 HW_HELPER ?= /usr/local/libexec/fermi-hw
 
-.PHONY: all line-check build build-c build-kmod test test-gates test-v2 test-v21 test-v30 test-v40 silicon devinit-live bare-fence-live bare-compute-live bare-gemm-live bare-gemm-boost daemon-live bench-v05 bench-v06 hw-probe hw-status hw-dmesg hw-dump-vbios hw-pci-reset hw-uio-bind hw-uio-unbind hw-vfio-bind hw-vfio-unbind hw-bridge-load hw-bridge-unload
+.PHONY: all line-check build build-c build-kmod reload-daemon test test-gates test-v2 test-v21 test-v30 test-v40 test-chaos silicon devinit-live bare-fence-live bare-compute-live bare-gemm-live bare-gemm-boost daemon-live bench-v05 bench-v06 hw-probe hw-status hw-dmesg hw-dump-vbios hw-pci-reset hw-uio-bind hw-uio-unbind hw-vfio-bind hw-vfio-unbind hw-bridge-load hw-bridge-unload
 
 -include Makefile.local
 
@@ -27,6 +27,18 @@ build-c:
 
 build-kmod:
 	$(MAKE) -C kmod all
+
+reload-daemon: build
+	@if systemctl --user is-active --quiet fermi-daemon.service 2>/dev/null; then \
+		echo "[reload-daemon] Restarting active user fermi-daemon.service..."; \
+		systemctl --user restart fermi-daemon.service; \
+		sleep 0.25; ./dist/fermi-smi; \
+	else \
+		echo "[reload-daemon] fermi-daemon.service is not active (skipped)."; \
+	fi
+
+test-chaos: build
+	$(PYTHON) tests/test_v51_chaos_events.py
 
 test:
 	$(PYTHON) tests/test_fermi.py

@@ -21,32 +21,19 @@ FERMI_IOC_EXPORT_DMABUF = 0xC0104605
 FERMI_IOC_IRQ_CTL       = 0x40084606
 FERMI_IOC_WAIT_IRQ      = 0xC0184607
 
-; fd_gtt_init() - probe /dev/fermi0, setup Ch0 PDE[12..15], arm MSI if live
+; fd_gtt_init() - setup Ch0 PDE[12..15] & arm MSI using already-probed /dev/fermi0
 fd_gtt_init:
     push rbx
     push r12
-    mov dword [fd_bridge_fd], -1
     mov dword [fd_msi_armed], 0
     test r15d, r15d
     jz .out
-    mov eax, SYS_OPEN
-    lea rdi, [s_dev_fermi0]
-    mov esi, O_RDWR
-    xor edx, edx
-    syscall
-    test rax, rax
-    js .out
-    mov dword [fd_bridge_fd], eax
-    mov edi, eax
-    mov esi, FERMI_IOC_INFO
-    lea rdx, [gtt_io_buf]
-    mov eax, SYS_IOCTL
-    syscall
-    test rax, rax
-    js .close_fail
-    mov rax, qword [gtt_io_buf + 56]         ; info.irq_count
-    mov qword [fd_msi_seen], rax
-    mov r12d, dword [gtt_io_buf + 48]        ; info.msi_enabled
+    cmp dword [fd_init_only], 0
+    jne .do_gtt_ptes                         ; v6.0 cold-boot pre-init: always map PDE[12..15] for Ring-0 userptr!
+    cmp dword [fd_bridge_fd], 0
+    jl .out
+.do_gtt_ptes:
+    mov r12d, dword [fd_bridge_caps]
     ; Zero full 1 MiB GTT SPT directly via BAR1 (0 PRAMIN race with Ring-0 KMS!)
     mov rdi, qword [bar1_ctx + BAR1_BASE]
     add rdi, FD_BAR1_GTT_SPT
@@ -57,9 +44,13 @@ fd_gtt_init:
     mov rax, qword [bar1_ctx + BAR1_BASE]
     mov rax, qword [rax + FD_BAR1_GTT_SPT]   ; BAR1 readback drains PCIe posted writes
     lfence
-    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
-    mov dword [rax + 0x070000], 1            ; NV_PBFB_FLUSH -> DDR3 before PDE/TLB
-    mov eax, dword [rax + 0x070000]
+    lea rdi, [hal_ctx]
+    mov esi, 0x070000                        ; NV_PBFB_FLUSH via HAL (0 direct overlap!)
+    mov edx, 1
+    call hal_mmio_wr32
+    lea rdi, [hal_ctx]
+    mov esi, 0x070000
+    call hal_mmio_rd32
     ; Program Ch0 PDE[12..15] -> 4 x 256 KiB FULL SPTs (512 MiB total!)
     xor rbx, rbx
 .pde_lp:
@@ -84,6 +75,8 @@ fd_gtt_init:
     ; GF108 (0xc1) silicon erratum: clear PCIe DevCtl Enable No-Snoop (bit11 @ 0x088080)
     mov rax, qword [hal_ctx + HAL_BAR0_BASE]
     and dword [rax + 0x088080], 0xFFFFF7FF
+    cmp dword [fd_bridge_fd], 0
+    jl .out
     test r12d, 1
     jz .out
     mov dword [gtt_io_buf + 0], 1            ; enable = 1
@@ -95,15 +88,7 @@ fd_gtt_init:
     syscall
     test rax, rax
     js .out
-    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
-    mov byte [rax + 0x088068], 0xFF          ; GF108M (g84/gf100) MSI edge re-arm
-    mov dword [fd_msi_armed], 1
-    jmp .out
-.close_fail:
-    mov eax, SYS_CLOSE
-    mov edi, dword [fd_bridge_fd]
-    syscall
-    mov dword [fd_bridge_fd], -1
+    mov dword [fd_msi_armed], 1              ; Ring-0 fermi_bridge_irq_set already re-armed 0x088068!
 .out:
     pop r12
     pop rbx
@@ -143,9 +128,13 @@ fd_gtt_set_ptes:
     sfence
     mov rax, qword [rbx]                     ; BAR1 readback drains PCIe posted writes
     lfence
-    mov rax, qword [hal_ctx + HAL_BAR0_BASE]
-    mov dword [rax + 0x070000], 1            ; NV_PBFB_FLUSH -> DDR3 before TLB flush!
-    mov eax, dword [rax + 0x070000]
+    lea rdi, [hal_ctx]
+    mov esi, 0x070000                        ; NV_PBFB_FLUSH -> DDR3 before TLB flush!
+    mov edx, 1
+    call hal_mmio_wr32
+    lea rdi, [hal_ctx]
+    mov esi, 0x070000
+    call hal_mmio_rd32
     lea rdi, [hal_ctx]
     mov rsi, FD_VRAM_PD
     mov edx, 1

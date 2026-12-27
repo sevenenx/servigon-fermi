@@ -3,19 +3,46 @@
 ; Shared by fermi-daemon (server) and fermi-client (client); portable to Servigon.
 ; =============================================================================
 
-SYS_POLL        = 7
-SYS_SOCKET      = 41
-SYS_CONNECT     = 42
-SYS_ACCEPT      = 43
-SYS_BIND        = 49
-SYS_LISTEN      = 50
-SYS_UNLINK      = 87
+SYS_POLL             = 7
+SYS_RT_SIGPROCMASK   = 14
+SYS_GETPID           = 39
+SYS_SOCKET           = 41
+SYS_CONNECT          = 42
+SYS_ACCEPT           = 43
+SYS_BIND             = 49
+SYS_LISTEN           = 50
+SYS_FTRUNCATE        = 77
+SYS_UNLINK           = 87
+SYS_FUTEX            = 202
+SYS_SIGNALFD4        = 289
+SYS_EVENTFD2         = 290
+SYS_MEMFD_CREATE     = 319
 
-AF_UNIX         = 1
-SOCK_STREAM     = 1
-POLLIN          = 1
+SIG_BLOCK            = 0
+SFD_NONBLOCK         = 0x00000800
+SFD_CLOEXEC          = 0x00080000
+EFD_NONBLOCK         = 0x00000800
+EFD_CLOEXEC          = 0x00080000
+MFD_CLOEXEC          = 1
+FUTEX_WAIT           = 0
+FUTEX_WAKE           = 1
+AF_UNIX              = 1
+SOCK_STREAM          = 1
+POLLIN               = 1
 
 FIPC_MAGIC           = 0x46524D31            ; 'FRM1'
+FIPC_ABI_V51         = 0x0510
+FSHM_MAGIC           = 0x46525348            ; 'FRSH'
+FSHM_SIZE            = 0x00040000            ; 256 KiB per-client lockless SHM ring
+FSHM_CLI_SEQ         = 4
+FSHM_SRV_SEQ         = 8
+FSHM_PLEN            = 12
+FSHM_SRV_SLEEP       = 16
+FSHM_CLI_WAIT        = 20
+FSHM_REQ_OFF         = 64
+FSHM_REP_OFF         = 128
+FSHM_DATA_OFF        = 256
+FSHM_MAX_DATA        = 261888
 FIPC_OP_INFO         = 1
 FIPC_OP_WR_VRAM      = 2
 FIPC_OP_RD_VRAM      = 3
@@ -39,6 +66,10 @@ FIPC_OP_GTT_ALLOC    = 20
 FIPC_OP_GTT_FREE     = 21
 FIPC_OP_BRIDGE_INFO  = 22
 FIPC_OP_PUSH_RAW_ASYNC = 23
+FIPC_OP_RESET_CHAN   = 24
+FIPC_OP_WATCHDOG_TEST = 25
+FIPC_OP_DAEMON_ID    = 26
+FIPC_OP_SHM_RING     = 27
 FIPC_OP_SHUTDN       = 99
 FIPC_FLAG_NOREPLY    = 0x80000000
 

@@ -138,10 +138,16 @@ cmd_snapshot() {
 }
 
 cmd_show() {
-    local count="${1:-3}"
+    local count="${1:-1}" out_log=""
     if [[ ! -r "$LOGBOOK" ]]; then
         echo "[fermi-logbook] No logbook yet at ${LOGBOOK} (install & reboot or run snapshot)."
         return 0
+    fi
+    local repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
+    if [[ -n "$repo_dir" && -d "$repo_dir/docs" && -w "$repo_dir" ]]; then
+        mkdir -p "$repo_dir/logs" 2>/dev/null || true
+        out_log="$repo_dir/logs/fermi_logbook_latest.log"
+        cp -f "$LOGBOOK" "$out_log" 2>/dev/null || out_log=""
     fi
     awk -v n="$count" '
         /^=== BOOT / { idx++; hdr[idx] = NR }
@@ -153,6 +159,7 @@ cmd_show() {
             for (i=start; i<=NR; i++) print lines[i]
         }
     ' "$LOGBOOK"
+    [[ -n "$out_log" ]] && echo "[fermi-logbook] Full history saved -> ${out_log} (use: fermi_logbook.sh show 3 for older boots)"
 }
 
 cmd_crashes() {
@@ -182,7 +189,7 @@ case "${1:-show}" in
     phase)       shift; cmd_phase "$*" ;;
     finish)      shift; rc="${1:-0}"; shift || true; cmd_finish "$rc" "$*" ;;
     snapshot)    cmd_snapshot ;;
-    show)        shift || true; cmd_show "${1:-3}" ;;
+    show)        shift || true; cmd_show "${1:-1}" ;;
     crashes)     cmd_crashes ;;
     --self-test) cmd_self_test ;;
     *)           echo "Usage: fermi-logbook [show [N]|crashes|snapshot|start|phase|finish|--self-test]" >&2; exit 2 ;;

@@ -28,12 +28,14 @@ PROBE_HDR = r"""
 #include <drm/drm_damage_helper.h>
 #include <drm/drm_drv.h>
 #include <drm/drm_edid.h>
+#include <drm/drm_file.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_gem.h>
 #include <drm/drm_gem_atomic_helper.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_gem_shmem_helper.h>
+#include <drm/drm_ioctl.h>
 #include <drm/drm_mode_config.h>
 #include <drm/drm_modeset_helper_vtables.h>
 #include <drm/drm_probe_helper.h>
@@ -86,6 +88,21 @@ DEFS_EXT = [
     ('OFF_DDRV_DUMB', 'offsetof(struct drm_driver, dumb_create)'),
     ('OFF_DDRV_PRIME_IMP', 'offsetof(struct drm_driver, gem_prime_import)'),
     ('OFF_DDRV_PRIME_SG', 'offsetof(struct drm_driver, gem_prime_import_sg_table)'),
+    ('OFF_DDRV_OPEN', 'offsetof(struct drm_driver, open)'),
+    ('OFF_DDRV_POSTCLOSE', 'offsetof(struct drm_driver, postclose)'),
+    ('OFF_DDRV_IOCTLS', 'offsetof(struct drm_driver, ioctls)'),
+    ('OFF_DDRV_NIOCTLS', 'offsetof(struct drm_driver, num_ioctls)'),
+    ('OFF_DFILE_PRIV', 'offsetof(struct drm_file, driver_priv)'),
+    ('SZ_DRM_IOCTL_DESC', 'sizeof(struct drm_ioctl_desc)'),
+    ('OFF_DIOC_CMD', 'offsetof(struct drm_ioctl_desc, cmd)'),
+    ('OFF_DIOC_FLAGS', 'offsetof(struct drm_ioctl_desc, flags)'),
+    ('OFF_DIOC_FUNC', 'offsetof(struct drm_ioctl_desc, func)'),
+    ('OFF_DIOC_NAME', 'offsetof(struct drm_ioctl_desc, name)'),
+    ('K_DRM_RENDER_ALLOW', 'DRM_RENDER_ALLOW'),
+    ('K_DRM_COMMAND_BASE', 'DRM_COMMAND_BASE'),
+    ('K_FOLL_WRITE', 'FOLL_WRITE'),
+    ('K_DMA_TO_DEV', 'DMA_TO_DEVICE'),
+    ('K_DMA_FROM_DEV', 'DMA_FROM_DEVICE'),
     ('OFF_KP_NAME', 'offsetof(struct kernel_param, name)'),
     ('OFF_KP_MOD', 'offsetof(struct kernel_param, mod)'),
     ('OFF_KP_OPS', 'offsetof(struct kernel_param, ops)'),

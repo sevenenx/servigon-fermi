@@ -2,6 +2,47 @@
 ; fermi_daemon_init.inc - One-Time GF108M Hardware & Persistent Channel Setup
 ; =============================================================================
 
+; fd_bridge_probe_early() - open /dev/fermi0 BEFORE fd_map_240m so PRAMIN uses
+; Ring-0 mutex-locked FERMI_IOC_PRAMIN_OP (bit 3) with ZERO 0x1700 KMS race!
+fd_bridge_probe_early:
+    mov dword [fd_bridge_fd], -1
+    mov dword [fd_bridge_caps], 0
+    mov dword [fd_msi_armed], 0
+    mov qword [hal_ctx + HAL_PRAMIN_FD], -1
+    test r15d, r15d
+    jz .out
+    mov eax, SYS_OPEN
+    lea rdi, [s_dev_fermi0]
+    mov esi, O_RDWR
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .out
+    mov dword [fd_bridge_fd], eax
+    mov edi, eax
+    mov esi, FERMI_IOC_INFO
+    lea rdx, [gtt_io_buf]
+    mov eax, SYS_IOCTL
+    syscall
+    test rax, rax
+    js .close_fail
+    mov rax, qword [gtt_io_buf + 56]
+    mov qword [fd_msi_seen], rax
+    mov eax, dword [gtt_io_buf + 48]         ; info.msi_enabled + cap bits
+    mov dword [fd_bridge_caps], eax
+    test eax, 8                              ; FERMI_BRIDGE_CAP_PRAMIN_LOCK?
+    jz .out
+    mov eax, dword [fd_bridge_fd]
+    mov qword [hal_ctx + HAL_PRAMIN_FD], rax ; route ALL Ring-3 PRAMIN via Ring-0 lock!
+.out:
+    ret
+.close_fail:
+    mov eax, SYS_CLOSE
+    mov edi, dword [fd_bridge_fd]
+    syscall
+    mov dword [fd_bridge_fd], -1
+    ret
+
 ; fd_init_hw(rdi=bar0_path, rsi=bar1_path, edx=live_poll) -> eax (0=ok, >0 err)
 fd_init_hw:
     push rbx
@@ -29,9 +70,10 @@ fd_init_hw:
     and eax, 0x1FF
     cmp eax, NV_CHIP_GF108
     jne .e3
-    ; Self-healing startup: ensure clean safe idle clock & reset PFIFO cleanly
+    ; Self-healing startup: open /dev/fermi0 early for Ring-0 locked PRAMIN!
     test r15d, r15d
     jz .no_heal
+    call fd_bridge_probe_early
     lea rdi, [hal_ctx]
     mov esi, r15d
     call clk_restore_safe
@@ -48,6 +90,10 @@ fd_init_hw:
     mov rdx, 0x000000FFFFFFFFFF
     call pramin_wr64
     lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD
+    mov edx, 3                               ; flush PRAMIN -> DDR3 + ALL_PDB TLB before FECS!
+    call fermi_mmu_tlb_flush
+    lea rdi, [hal_ctx]
     mov esi, r15d
     call pgraph_boot_falcons
     test eax, eax
@@ -59,60 +105,11 @@ fd_init_hw:
     call pgraph_bind_chan_ctx
     test eax, eax
     js .e14
-    lea rdi, [hal_ctx]
-    xor esi, esi
-    call pfifo_init_hw
-    lea rdi, [hal_ctx]
-    lea rsi, [fd_chan_cfg]
-    call pfifo_setup_chan_vram
-    ; One-time bind of 0x90C0 (subch 0) + 0x9039 M2MF (subch 2) + 0x9197 3D (subch 1)
-    mov rbx, qword [bar1_ctx + BAR1_BASE]
-    mov qword [rbx + FD_BAR1_TS_OFF + 16], 0
-    lea rdi, [rbx + FD_BAR1_3DPB_OFF]
-    mov esi, NV_SUBCH_COMPUTE
-    mov edx, NV_CLASS_FERMI_COMPUTE_A
-    call pb_emit_bind
-    mov rdi, rax
-    mov esi, NV_SUBCH_M2MF
-    mov edx, NV_CLASS_GF100_M2MF
-    call pb_emit_bind
-    mov rdi, rax
-    mov rsi, FD_VA_TLS
-    mov edx, 0x20000
-    mov ecx, 2
-    call pb_emit_compute_init
-    ; Pre-bind 0x90C0 CB0 BEFORE 0x9197 init so GF108 aliased Stage-0 CB0 never shadows VP CB0
-    mov rdi, rax
-    mov esi, NV_SUBCH_COMPUTE
-    mov edx, NV90C0_CB_SIZE
-    mov ecx, 3
-    call pb_put_inc
-    mov dword [rdi + 0], 256
-    mov dword [rdi + 4], 0
-    mov dword [rdi + 8], FD_VA_CB0
-    add rdi, 12
-    mov edx, NV90C0_CB_BIND
-    mov eax, 1
-    call pb_cp1
-    mov rsi, FD_VA_CODE
-    mov rdx, FD_VA_TLS
-    mov rcx, FD_VA_3D_RUNOUT
-    mov r8, FD_VA_3D_TIC
-    mov r9, FD_VA_3D_POLY
-    call pb_emit_3d_init
-    mov rdi, rax
-    mov esi, NV_SUBCH_COMPUTE
-    mov rdx, FD_VA_TS + 16
-    mov ecx, 1
-    call pb_emit_query_ts
-    mov rdi, rax
-    mov rsi, FD_VA_3D_PB
-    mov edx, 1
-    call fd_submit_raw_buf
+    call fd_setup_chan0
     test eax, eax
     js .e15
-    mov dword [fd_pb_slot], 0                ; reset clean 1 KiB ring after init
     call fd_gtt_init                         ; optional /dev/fermi0 512M GTT + MSI
+    call fd_sync_msi_seen
     xor eax, eax
     jmp .out
 .e2:  mov eax, 2

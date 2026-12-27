@@ -15,6 +15,13 @@ pgraph_bind_chan_ctx:
     or rdx, 4
     lea rsi, [r12 + 0x210]
     call pramin_wr64
+    mov rdi, rbx
+    mov esi, 0x00070000                      ; NV_PBFB_FLUSH: drain PRAMIN -> DDR3 before FECS!
+    mov edx, 1
+    call hal_mmio_wr32
+    mov rdi, rbx
+    mov esi, 0x00070000
+    call hal_mmio_rd32
     ; 1. FE FORCE_ON -> FECS RED_SWITCH -> FE AUTO -> SCC RAM init
     mov rdi, rbx
     mov esi, 0x12

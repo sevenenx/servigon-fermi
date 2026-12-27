@@ -46,9 +46,11 @@ kfunc fermi_vram_wr32
     mov rcx, rsi
     shr rcx, 16
     mov [rax + NV_PBUS_BAR0_WIN], ecx
+    mov r9d, [rax + NV_PBUS_BAR0_WIN]       ; PCIe ordering barrier
     and esi, 0xFFFF
     mov [rax + rsi + NV_PRAMIN_BASE], edx
     mov [rax + NV_PBUS_BAR0_WIN], r8d
+    mov r9d, [rax + NV_PBUS_BAR0_WIN]
     kret
 kendfunc fermi_vram_wr32
 kfunc fermi_vram_rd32
@@ -57,9 +59,11 @@ kfunc fermi_vram_rd32
     mov rcx, rsi
     shr rcx, 16
     mov [rdx + NV_PBUS_BAR0_WIN], ecx
+    mov r9d, [rdx + NV_PBUS_BAR0_WIN]       ; PCIe ordering barrier
     and esi, 0xFFFF
     mov eax, [rdx + rsi + NV_PRAMIN_BASE]
     mov [rdx + NV_PBUS_BAR0_WIN], r8d
+    mov r9d, [rdx + NV_PBUS_BAR0_WIN]
     kret
 kendfunc fermi_vram_rd32
 kfunc fermi_vram_zero
@@ -121,6 +125,7 @@ kfunc fermi_pramin_write_span
     cmp eax, [rsi]
     je .same_win
     mov [rbx + NV_PBUS_BAR0_WIN], eax
+    mov ecx, [rbx + NV_PBUS_BAR0_WIN]       ; PCIe ordering barrier
     mov [rsi], eax
 .same_win:
     mov eax, r10d

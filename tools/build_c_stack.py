@@ -44,7 +44,7 @@ def build_all() -> list[Path]:
     # 1. Core libfermi.so (100% Pure FASM2 Core + 100% Pure FASM2 Shader Compiler v5 — 0 C!)
     libfermi = DIST / 'libfermi.so'
     core_asms = [LIBS / 'core' / f'libfermi_{m}.asm' for m in
-                 ('ipc', 'vram', '3d', '3d_ext', 'tex_adv', '3d_adv', 'disp', 'gtt', 'prime')]
+                 ('ipc', 'ring0', 'shm', 'vram', '3d', '3d_ext', 'tex_adv', '3d_adv', 'disp', 'gtt', 'prime', 'v51', 'v51_perf')]
     sc_asms = [LIBS / 'sc' / f'{m}.asm' for m in (
         'fermi_glsl_lex', 'fermi_glsl_builtin', 'fermi_glsl_expr',
         'fermi_glsl_stmt', 'fermi_glsl_cfg', 'fermi_glsl_v5_math',
@@ -82,6 +82,12 @@ def build_all() -> list[Path]:
     _symlink(DROPIN / 'libEGL.so', 'libEGL.so.1')
     _symlink(DIST / 'libEGL_fermi.so', 'dropin/libEGL.so.1')
     built.append(libegl)
+
+    libwlegl = DROPIN / 'libwayland-egl.so.1'
+    build_fasm2_so(libwlegl, [LIBS / 'egl' / 'libwayland_egl_fermi.asm'],
+                   [], soname='libwayland-egl.so.1', include_dirs=[LIBS / 'egl'])
+    _symlink(DROPIN / 'libwayland-egl.so', 'libwayland-egl.so.1')
+    built.append(libwlegl)
 
     libgl = DROPIN / 'libGLESv2.so.2'
     build_fasm2_so(libgl, [LIBS / 'gles2' / 'libgles2_fermi.asm', LIBS / 'gles2' / 'libgles2_prog.asm',

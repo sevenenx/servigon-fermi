@@ -57,7 +57,7 @@
 | **`fermi_drv` Line Limit (`<= 200`)** | `make -C fermi_drv line-check` | `198 files, errors=0, over_limit=0` |
 | **FASM2 Determinism (`2×` SHA-256)** | `tools/build_fermi.py` | **10/10 ELF64 binaries (`0 libc`, `0 RWX`) + 26 `sm_21` kernels bit-exact** |
 | **ELF `readelf -lW` NX Security** | All 26 ELF binaries/SOs (incl. `dist/dropin/*`) | **`RWE = 0`** (`-O2 -Wall -Wextra -Werror -Wl,-z,noexecstack`) |
-| **ELF `0-RWX` / `0-libc` Audit** | All 10 FASM2 binaries | **`UNLOAD_VERIFIED=1 RWX_MAPPINGS=0` on 10/10** |
+| **ELF `0-RWX` / `0-libc` Audit** | All 10 FASM2 binaries | **`0 RWX` segments, `0-libc` on 10/10** |
 | **Servigon OS Microkernel Parity** | `make line-check build test` | **100 % PASS** (`23 files`, `2×` det., 3-call HAL `CPL=3→0→3`) |
 | **Bytecode Hygiene** | `find . -name '__pycache__' -o -name '*.pyc'` | **`0` files** |
 | **Safe Idle Verification** | `/usr/local/libexec/fermi-probe` (`STRICT_RO`) | **`540 MHz` (`M=9,N=35,P=1`), `therm_c < 70 °C`, `mmio_writes = 0`** |

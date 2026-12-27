@@ -1,14 +1,8 @@
-; =============================================================================
 ; fermi_client.asm - Unprivileged Ring-3 GPU Compute & DMA IPC Client
-; Usage: fermi-client <unix_sock_path> [--boost] [--shutdown]
-;   Zero libc, zero RWX, ZERO PCI/BAR0/BAR1/root access!
-;   Tests: 10x hello_sm21 IPC, 4 MiB M2MF DMA, SGEMM 4x4 512 & 1024, DGEMM 128!
-; =============================================================================
+; Usage: fermi-client <sock> [--boost] [--bench] [--shutdown|--shutdown-only]
 format ELF64 executable 3
 entry _start
-
 segment readable executable
-
 include 'fermi_regs.inc'
 include 'sys_io.inc'
 include 'fermi_ipc.inc'
@@ -17,7 +11,6 @@ include 'fermi_gemm_fp64.inc'
 include 'fermi_client_ipc.inc'
 include 'fermi_client_bench.inc'
 include 'fermi_client_gemm.inc'
-
 _start:
     cmp qword [rsp], 2
     jb .e1
@@ -30,31 +23,21 @@ _start:
     mov rax, [rsp + 8 + rdx*8]
     cmp word [rax], '--'
     jne .arg_nxt
-    cmp byte [rax + 2], 'b'
-    jne .chk_s
-    mov dword [cli_boost], 1
-    jmp .arg_nxt
-.chk_s:
+    cmp word [rax + 2], 'bo'
+    je .set_bo
+    cmp word [rax + 2], 'be'
+    je .set_be
     cmp byte [rax + 2], 's'
     jne .arg_nxt
     mov dword [cli_shutdn], 1
+    jmp .arg_nxt
+.set_bo: mov dword [cli_boost], 1
+    jmp .arg_nxt
+.set_be: mov dword [cli_bench], 1
 .arg_nxt:
     inc rdx
     jmp .arg_lp
 .alloc:
-    ; Allocate 12 MiB anonymous RAM for A/B/C matrices (4 MiB each)
-    mov eax, SYS_MMAP
-    xor edi, edi
-    mov esi, 0x00C00000
-    mov edx, PROT_READ or PROT_WRITE
-    mov r10d, MAP_PRIVATE or MAP_ANONYMOUS
-    mov r8, -1
-    xor r9d, r9d
-    syscall
-    cmp rax, -4096
-    ja .e2
-    mov qword [bo_vram + BO_CPU_PTR], rax
-    ; Connect to fermi-daemon over AF_UNIX
     mov eax, SYS_SOCKET
     mov edi, AF_UNIX
     mov esi, SOCK_STREAM
@@ -73,6 +56,29 @@ _start:
     syscall
     test rax, rax
     js .e3
+    cmp dword [cli_shutdn], 0
+    je .do_mmap
+    mov eax, dword [cli_boost]
+    or eax, dword [cli_bench]
+    jnz .do_mmap
+    mov esi, FIPC_OP_SHUTDN
+    call cli_req_zero
+    call cli_rpc_simple
+    test eax, eax
+    jnz .e4
+    jmp .exit_ok
+.do_mmap:
+    mov eax, SYS_MMAP
+    xor edi, edi
+    mov esi, 0x00C00000
+    mov edx, PROT_READ or PROT_WRITE
+    mov r10d, MAP_PRIVATE or MAP_ANONYMOUS
+    mov r8, -1
+    xor r9d, r9d
+    syscall
+    cmp rax, -4096
+    ja .e2
+    mov qword [bo_vram + BO_CPU_PTR], rax
     ; 1. Query server info
     mov esi, FIPC_OP_INFO
     call cli_req_zero
@@ -146,7 +152,6 @@ _start:
     call cli_bench_dgemm128
     test eax, eax
     jnz .die_eax
-    ; 5. Restore safe idle & optional daemon shutdown
     cmp dword [cli_boost], 0
     je .chk_sd
     mov esi, FIPC_OP_BOOST

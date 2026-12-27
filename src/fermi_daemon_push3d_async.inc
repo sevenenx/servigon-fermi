@@ -17,7 +17,7 @@ fd_exec_push_raw_async:
     lea rsi, [ipc_chunk]
     mov edx, r13d
     shl edx, 2
-    call sock_read_all
+    call fd_read_payload
     test rax, rax
     js .aeof
     call fd_check_therm_guard

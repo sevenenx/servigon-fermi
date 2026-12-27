@@ -2,15 +2,33 @@
 
 ; int fermi_rpc_noreply(ctx, op, args, payload, plen)
 pfunc fermi_rpc_noreply
-    push rbx
+    cmp dword [rdi + OFF_FC_R0], 0
+    je .nr_chk_shm
+    xor r9d, r9d
+    call PLT.fermi_r0_rpc
+    pret
+.nr_chk_shm:
+    cmp qword [rdi + OFF_FC_SHM], 0
+    je .nr_sock
+    cmp r8, FSHM_MAX_DATA
+    ja .nr_sock
+    cmp esi, FIPC_OP_PUSH_RAW_ASYNC
+    je .nr_shm
+    cmp esi, FIPC_OP_LAUNCH_ASYNC
+    je .nr_shm
+    cmp esi, FIPC_OP_DMA_ASYNC
+    jne .nr_sock
+.nr_shm: xor r9d, r9d
+    call PLT.fermi_shm_rpc
+    pret
+.nr_sock: push rbx
     push r12
     push r13
     push r14
-    sub rsp, 104                ; [rsp]=req(64B), [rsp+64]=iov[2](32B)
-    mov rbx, rdi                ; ctx
-    mov r12, rcx                ; payload
-    mov r13, r8                 ; plen
-    ; Build req at [rsp]
+    sub rsp, 104
+    mov rbx, rdi
+    mov r12, rcx
+    mov r13, r8
     mov rdi, rsp
     xor eax, eax
     mov ecx, 8
@@ -24,8 +42,7 @@ pfunc fermi_rpc_noreply
     mov rsi, rdx
     mov ecx, 10
     rep movsd
-.chk_fit:
-    lea r14, [r13 + 64]         ; need = 64 + plen
+.chk_fit: lea r14, [r13 + 64]
     cmp r14, FERMI_TXBUF_CAP
     jbe .buf_path
     mov rdi, rbx
@@ -44,8 +61,7 @@ pfunc fermi_rpc_noreply
     lea rsi, [rsp + 64]
     call writev_all
     jmp .ret
-.buf_path:
-    mov rax, [rbx + OFF_FC_TXLEN]
+.buf_path: mov rax, [rbx + OFF_FC_TXLEN]
     add rax, r14
     cmp rax, FERMI_TXBUF_CAP
     jbe .append
@@ -53,8 +69,7 @@ pfunc fermi_rpc_noreply
     call fermi_flush_tx
     test eax, eax
     jnz .ret
-.append:
-    mov rax, [rbx + OFF_FC_TXLEN]
+.append: mov rax, [rbx + OFF_FC_TXLEN]
     lea rdi, [rbx + OFF_FC_TXBUF + rax]
     mov rsi, rsp
     mov ecx, 8
@@ -71,12 +86,10 @@ pfunc fermi_rpc_noreply
     call PLT.memcpy
     pop rax
     add rax, r13
-.set_len:
-    mov [rbx + OFF_FC_TXLEN], rax
+.set_len: mov [rbx + OFF_FC_TXLEN], rax
     mov dword [rbx + OFF_FC_ASYNC], 1
     xor eax, eax
-.ret:
-    add rsp, 104
+.ret: add rsp, 104
     pop r14
     pop r13
     pop r12
@@ -86,17 +99,36 @@ pendfunc fermi_rpc_noreply
 
 ; int fermi_rpc(ctx, op, args, payload, plen, rep)
 pfunc fermi_rpc
-    push rbx
+    cmp dword [rdi + OFF_FC_R0], 0
+    je .chk_shm
+    call PLT.fermi_r0_rpc
+    pret
+.chk_shm:
+    cmp qword [rdi + OFF_FC_SHM], 0
+    je .sock
+    cmp r8, FSHM_MAX_DATA
+    ja .sock
+    cmp esi, FIPC_OP_RD_VRAM
+    je .sock
+    cmp esi, FIPC_OP_GTT_ALLOC
+    je .sock
+    cmp esi, FIPC_OP_SHM_RING
+    je .sock
+    cmp esi, FIPC_OP_SHUTDN
+    je .sock
+    call PLT.fermi_shm_rpc
+    pret
+.sock: push rbx
     push r12
     push r13
     push r14
     push r15
-    sub rsp, 152                ; [rsp]=req(64B), [rsp+64]=iov[3](48B), [rsp+112]=tmp_rep(32B)
-    mov rbx, rdi                ; ctx
-    mov r12d, esi               ; op
-    mov r13, rcx                ; payload
-    mov r14, r8                 ; plen
-    mov r15, r9                 ; rep
+    sub rsp, 152
+    mov rbx, rdi
+    mov r12d, esi
+    mov r13, rcx
+    mov r14, r8
+    mov r15, r9
     mov rdi, rsp
     xor eax, eax
     mov ecx, 8
@@ -109,8 +141,7 @@ pfunc fermi_rpc
     mov rsi, rdx
     mov ecx, 10
     rep movsd
-.iov_build:
-    xor edx, edx                ; niov = 0
+.iov_build: xor edx, edx
     mov rax, [rbx + OFF_FC_TXLEN]
     test rax, rax
     jz .add_req
@@ -119,8 +150,7 @@ pfunc fermi_rpc
     mov [rsp + 72], rax
     mov qword [rbx + OFF_FC_TXLEN], 0
     inc edx
-.add_req:
-    mov eax, edx
+.add_req: mov eax, edx
     shl rax, 4
     mov [rsp + 64 + rax], rsp
     mov qword [rsp + 72 + rax], 64
@@ -134,8 +164,7 @@ pfunc fermi_rpc
     mov [rsp + 64 + rax], r13
     mov [rsp + 72 + rax], r14
     inc edx
-.do_wv:
-    mov edi, [rbx + OFF_FC_FD]
+.do_wv: mov edi, [rbx + OFF_FC_FD]
     lea rsi, [rsp + 64]
     call writev_all
     test eax, eax
@@ -143,7 +172,7 @@ pfunc fermi_rpc
     lea rsi, [rsp + 112]
     test r15, r15
     cmovnz rsi, r15
-    mov r15, rsi                ; dst
+    mov r15, rsi
     mov edi, [rbx + OFF_FC_FD]
     mov edx, 32
     call fermi_sock_read
@@ -157,12 +186,9 @@ pfunc fermi_rpc
     je .clr_a
     cmp r12d, FIPC_OP_DMA_CPY
     jne .ret_st
-.clr_a:
-    mov dword [rbx + OFF_FC_ASYNC], 0
-.ret_st:
-    mov eax, [r15 + REP_STATUS]
-.ret:
-    add rsp, 152
+.clr_a: mov dword [rbx + OFF_FC_ASYNC], 0
+.ret_st: mov eax, [r15 + REP_STATUS]
+.ret: add rsp, 152
     pop r15
     pop r14
     pop r13
@@ -170,14 +196,5 @@ pfunc fermi_rpc
     pop rbx
     pret
 pendfunc fermi_rpc
-
-pfunc fermi_open
-    push rbx
-    push r12
-    sub rsp, 120                ; [rsp]=sockaddr_un(110B)
-    mov rbx, rdi
-    test rbx, rbx
-    jnz .mk
-    lea rbx, [k_def_sock]
 
 include 'libfermi_ipc_p2_s2.inc'

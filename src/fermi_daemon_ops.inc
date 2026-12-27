@@ -12,7 +12,18 @@ fd_handle_req:
     mov edx, FREQ_SIZE
     call sock_read_all
     test rax, rax
-    js .eof
+    js .req_eof
+    mov edi, ebx
+    pop rbx
+    jmp fd_dispatch_req_inner
+.req_eof:
+    mov eax, -1
+    pop rbx
+    ret
+
+fd_dispatch_req_inner:
+    push rbx
+    mov ebx, edi
     cmp dword [ipc_req + FREQ_MAGIC], FIPC_MAGIC
     jne .bad_req
     mov eax, dword [ipc_req + FREQ_OP]
@@ -91,17 +102,15 @@ fd_handle_req:
     test eax, eax
     js .eof
     jmp .send_rep
-.op_dma:
-    call fd_exec_dma
-    jmp .send_rep
-.op_launch:
-    mov edi, ebx
-    call fd_exec_launch
-.chk_eof99:
-    cmp eax, -99
-    je .eof
-    jmp .send_rep
+.op_dma:   call fd_exec_dma
+           jmp .send_rep
+.op_launch: mov edi, ebx
+           call fd_exec_launch
+.chk_eof99: cmp eax, -99
+           je .eof
+           jmp .send_rep
 .op_boost:
+    call fd_drain_sync
     mov eax, dword [ipc_req + FREQ_A0]
     cmp eax, 2
     je .b_auto
@@ -113,34 +122,30 @@ fd_handle_req:
     test eax, eax
     je .b_off
     call clk_boost_turbo
-    mov esi, eax
+    push rax
+    call fd_sync_msi_seen
+    pop rsi
     jmp .b_rep
-.b_deep:
-    call clk_enter_deep_idle
-    xor esi, esi
-    jmp .b_rep
-.b_auto:
-    mov dword [fd_pm_auto], 1
-    call fd_check_therm_guard
-    xor esi, esi
-    jmp .b_rep
-.b_off:
-    call clk_restore_safe
-    xor esi, esi
-.b_rep:
-    lea rdi, [ipc_rep]
-    call fd_fill_rep_hdr
-    jmp .send_rep
-.op_la_async:
-    mov edi, ebx
-    call fd_exec_launch_async
-    jmp .chk_eof99
-.op_dma_async:
-    call fd_exec_dma_async
-    jmp .send_rep
-.op_sync:
-    call fd_exec_sync
-    jmp .send_rep
+.b_deep:  call clk_enter_deep_idle
+          xor esi, esi
+          jmp .b_rep
+.b_auto:  mov dword [fd_pm_auto], 1
+          call fd_check_therm_guard
+          xor esi, esi
+          jmp .b_rep
+.b_off:   call clk_restore_safe
+          call fd_sync_msi_seen
+          xor esi, esi
+.b_rep:   lea rdi, [ipc_rep]
+          call fd_fill_rep_hdr
+          jmp .send_rep
+.op_la_async: mov edi, ebx
+           call fd_exec_launch_async
+           jmp .chk_eof99
+.op_dma_async: call fd_exec_dma_async
+           jmp .send_rep
+.op_sync:  call fd_exec_sync
+           jmp .send_rep
 .op_stats:
     mov edi, 1
     call fd_read_therm_cached
@@ -154,14 +159,12 @@ fd_handle_req:
     mov rax, qword [fd_stat_gpu_ns]
     mov qword [ipc_rep + FREP_Q1], rax
     jmp .send_rep
-.op_push_raw:
-    mov edi, ebx
-    call fd_exec_push_raw
-    jmp .chk_eof99
-.op_push_raw_async:
-    mov edi, ebx
-    call fd_exec_push_raw_async
-    jmp .chk_eof99
+.op_push_raw: mov edi, ebx
+           call fd_exec_push_raw
+           jmp .chk_eof99
+.op_push_raw_async: mov edi, ebx
+           call fd_exec_push_raw_async
+           jmp .chk_eof99
 .op_shutdn:
     call fd_drain_sync
     lea rdi, [ipc_rep]
@@ -175,9 +178,10 @@ fd_handle_req:
     pop rbx
     ret
 .send_rep:
+    cmp ebx, -2
+    je .ok_cont
     cmp dword [fd_cur_noreply], 0
     jne .ok_cont
-.do_send:
     mov edi, ebx
     lea rsi, [ipc_rep]
     mov edx, FREP_SIZE

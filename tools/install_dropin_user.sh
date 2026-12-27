@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install_dropin_user.sh - Zero-sudo drop-in installer/uninstaller for Fermi-Servigon v4.0
+# install_dropin_user.sh - Zero-sudo drop-in installer/uninstaller for Fermi-Servigon v5.1
 set -euo pipefail
 
 DRV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +12,7 @@ UNIT_FILE="$UNIT_DIR/fermi-daemon.service"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
     systemctl --user stop fermi-daemon.service >/dev/null 2>&1 || true
-    rm -f "$BIN_DIR/fermi-run" "$BIN_DIR/fermi-smi" "$BIN_DIR/fermi-viewer" \
+    rm -f "$BIN_DIR/fermi-run" "$BIN_DIR/fermi-firefox" "$BIN_DIR/fermi-smi" "$BIN_DIR/fermi-viewer" \
           "$BIN_DIR/fermi-display" "$ICD_DIR/fermi_icd.json" "$UNIT_FILE"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     echo "[fermi-dropin] Uninstalled user drop-in files (0 sudo)."
@@ -42,17 +42,26 @@ cat > "$ICD_DIR/fermi_icd.json" <<EOF
 }
 EOF
 
-# 2. Install systemd --user unit for multi-client fermi-daemon v2
+# 2. v6.0 Full Ring-0 needs ZERO fermi-daemon when fermi_bridge.ko v6.0 is loaded!
+# Stop legacy user daemon cleanly if running on v6.0; keep fallback unit only for v5.x.
+if [[ -r /dev/fermi0 ]] && python3 -B -c "import fcntl,os,struct; fd=os.open('/dev/fermi0',os.O_RDONLY); b=bytearray(88); fcntl.ioctl(fd,0x80584601,b); os.close(fd); raise SystemExit(0 if (struct.unpack_from('<I',b,48)[0]&0x20) else 1)" 2>/dev/null; then
+    systemctl --user disable --now fermi-daemon.service >/dev/null 2>&1 || true
+    rm -f "$UNIT_FILE"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    echo "[fermi-dropin] Ring-0 v6.0 detected: disabled legacy fermi-daemon.service (0 daemon RAM!)"
+else
 cat > "$UNIT_FILE" <<EOF
 [Unit]
-Description=Fermi-Servigon GF108M Ring-3 Multi-Client GPU Daemon v2.0
+Description=Fermi-Servigon GF108M Fallback GPU Daemon (v5.x compat)
 After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStartPre=/bin/rm -f /tmp/fermi_drv.sock
-ExecStart=$DIST/fermi-daemon /sys/bus/pci/devices/0000:01:00.0/resource0 /sys/bus/pci/devices/0000:01:00.0/resource1_wc /tmp/fermi_drv.sock --live
-ExecStop=$DIST/fermi-client /tmp/fermi_drv.sock --shutdown
+ExecStartPre=/bin/rm -f /tmp/fermi_drv.sock %t/fermi_drv.sock
+ExecStart=$DIST/fermi-daemon /sys/bus/pci/devices/0000:01:00.0/resource0 /sys/bus/pci/devices/0000:01:00.0/resource1_wc /tmp/fermi_drv.sock --live --xdg-sock %t/fermi_drv.sock
+ExecStop=$DIST/fermi-client /tmp/fermi_drv.sock --shutdown-only
+KillSignal=SIGTERM
+TimeoutStopSec=5
 Restart=on-failure
 RestartSec=1
 
@@ -60,6 +69,7 @@ RestartSec=1
 WantedBy=default.target
 EOF
 systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
 
 # 3. Install PRIME-like fermi-run wrapper + fermi-smi + fermi-viewer in ~/.local/bin
 cat > "$BIN_DIR/fermi-run" <<EOF
@@ -100,6 +110,27 @@ export LD_LIBRARY_PATH="$DROPIN:$DIST\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
 exec "\$@"
 EOF
 chmod +x "$BIN_DIR/fermi-run"
+cat > "$BIN_DIR/fermi-firefox" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+FF_BIN=""
+for cand in /usr/lib/firefox/firefox /opt/firefox/firefox /usr/local/firefox/firefox; do
+    [[ -x "$cand" ]] && { FF_BIN="$cand"; break; }
+done
+if [[ -z "$FF_BIN" ]]; then
+    if command -v firefox >/dev/null 2>&1 && [[ "$(readlink -f "$(command -v firefox)")" == *snap* ]]; then
+        echo "[fermi-firefox] Detected Ubuntu Snap Firefox (strict confinement blocks user LD_LIBRARY_PATH)." >&2
+        echo "[fermi-firefox] For full GF108M WebGL2/VA-API/Vulkan offload, install official Mozilla .deb Firefox" >&2
+        echo "[fermi-firefox] or tarball in /opt/firefox. Launching Snap Firefox with Wayland+VAAPI hints..." >&2
+        exec env MOZ_ENABLE_WAYLAND=1 firefox "$@"
+    fi
+    FF_BIN="$(command -v firefox)"
+fi
+export MOZ_ENABLE_WAYLAND=1 MOZ_WEBRENDER=1 MOZ_X11_EGL=1
+export MOZ_DISABLE_RDD_SANDBOX=1 LIBVA_DRIVER_NAME=fermi
+exec "$HOME/.local/bin/fermi-run" "$FF_BIN" "$@"
+EOF
+chmod +x "$BIN_DIR/fermi-firefox"
 ln -sf "$DIST/fermi-smi" "$BIN_DIR/fermi-smi"
 ln -sf "$DIST/fermi-viewer" "$BIN_DIR/fermi-viewer"
 ln -sf "$DIST/fermi-display" "$BIN_DIR/fermi-display"
