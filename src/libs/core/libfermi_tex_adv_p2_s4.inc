@@ -147,7 +147,7 @@ pfunc fermi_tex_create_rt_view
     push r13
     push r14
     push r15
-    sub rsp, 72                 ; [rsp]=tic(32), [rsp+32]=tsc(32)
+    sub rsp, 88                 ; [rsp]=tic(32), [rsp+32]=tsc(32), [rsp+64]=slot
     mov rbx, rdi
     mov r12, rsi
     mov r13, rdx                ; bl_va

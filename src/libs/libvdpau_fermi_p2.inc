@@ -2,6 +2,7 @@
 
 plfunc vdp_free_s
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .d
     cmp dword [rdi + FS_USED], 0
@@ -27,7 +28,8 @@ plfunc vdp_free_s
     xor eax, eax
     mov ecx, SZ_FSURF / 8
     rep stosq
-.d: pop rbx
+.d: add rsp, 8
+    pop rbx
     pret
 pendfunc vdp_free_s
 

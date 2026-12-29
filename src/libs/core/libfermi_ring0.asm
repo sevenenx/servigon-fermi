@@ -39,6 +39,7 @@ section '.text' executable align 16
 ; static int r0_ioctl_cmd(ctx, fermi_cmd, drm_cmd, arg) -> eax (0 or -errno)
 plfunc r0_ioctl_cmd
     push rbx
+    sub rsp, 8
     mov rbx, rdi
     mov edi, [rbx + OFF_FC_FD]
     cmp dword [rbx + OFF_FC_R0], 2
@@ -55,6 +56,7 @@ plfunc r0_ioctl_cmd
 .ok:
     xor eax, eax
 .ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc r0_ioctl_cmd
@@ -119,6 +121,7 @@ pendfunc r0_open_one
 ; fermi_ctx_t *fermi_r0_try_open(const char *path_or_null) -> ctx or NULL
 pfunc fermi_r0_try_open
     push rbx
+    sub rsp, 8
     mov rbx, rdi
     test rbx, rbx
     jz .auto
@@ -159,6 +162,7 @@ pfunc fermi_r0_try_open
 .null:
     xor eax, eax
 .ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc fermi_r0_try_open

@@ -47,7 +47,7 @@ pfunc fermi_disp_rd32
 pendfunc fermi_disp_rd32
 
 pfunc fermi_disp_wr32
-    sub rsp, 88
+    sub rsp, 96
     test rdi, rdi
     jz .ei
     mov qword [rsp], 0
@@ -63,10 +63,10 @@ pfunc fermi_disp_wr32
     xor r8d, r8d
     lea r9, [rsp + 48]
     call PLT.fermi_rpc
-    add rsp, 88
+    add rsp, 96
     pret
 .ei: mov eax, -EINVAL
-    add rsp, 88
+    add rsp, 96
     pret
 pendfunc fermi_disp_wr32
 
@@ -76,7 +76,7 @@ pfunc fermi_disp_dp_aux
     push r12
     push r13
     push r14
-    sub rsp, 104                ; [rsp]=a[10](40B), [rsp+48]=rep(32B), [rsp+80]=raw(16B)
+    sub rsp, 112                ; [rsp]=a[10](40B), [rsp+48]=rep(32B), [rsp+80]=raw(16B)
     test rdi, rdi
     jz .ei
     cmp esi, 3
@@ -138,7 +138,7 @@ pfunc fermi_disp_dp_aux
     jmp .ret
 .ei: mov eax, -EINVAL
 .ret:
-    add rsp, 104
+    add rsp, 112
     pop r14
     pop r13
     pop r12

@@ -6,7 +6,7 @@ plfunc va_mkSurfs2
     push r13
     push r14
     push r15
-    sub rsp, 24                 ; [rsp]=n, [rsp+8]=out, [rsp+16]=is_rgb, [rsp+20]=w/h? save w/h in regs!
+    sub rsp, 40                 ; [rsp]=n, [rsp+8]=out, [rsp+16]=is_rgb, [rsp+24]=id, [rsp+32]=asz
     mov rbx, [rdi + OFF_VAC_DRV]
     xor eax, eax
     cmp esi, VA_RT_FORMAT_RGB32
@@ -31,7 +31,7 @@ plfunc va_mkSurfs2
     mov eax, VA_STATUS_ERR_ALLOC
     jmp .ret
 .got:
-    push rcx
+    mov [rsp + 24], rcx
     lea r15, [rbx + VD_SURFS + rax]
     mov rdi, r15
     xor eax, eax
@@ -44,7 +44,7 @@ plfunc va_mkSurfs2
     lea edx, [r13 + 1]
     and edx, -2
     mov [r15 + VS_H], edx
-    cmp dword [rsp + 24], 0     ; is_rgb (shifted by +8 due to push rcx!)
+    cmp dword [rsp + 16], 0     ; is_rgb
     je .nv12
     mov dword [r15 + VS_FOURCC], VA_FOURCC_BGRX
     lea ecx, [rax*4]
@@ -62,18 +62,18 @@ plfunc va_mkSurfs2
     mov [r15 + VS_SIZE], rcx
     add rcx, 4095
     and rcx, -4096              ; asz
-    push rcx
+    mov [rsp + 32], rcx
     mov rdi, [rbx + VD_GPU]
     mov rsi, rcx
     mov edx, 4096
     xor ecx, ecx
     call PLT.fermi_alloc
     mov [r15 + VS_GPUVA], rax
-    pop rsi                     ; asz
+    mov rsi, [rsp + 32]         ; asz
     mov edi, 1
     call PLT.calloc
     mov [r15 + VS_CPU], rax
-    pop rcx                     ; id
+    mov rcx, [rsp + 24]         ; id
     mov rax, [rsp + 8]
     mov [rax + r14*4], ecx
     inc r14d
@@ -81,7 +81,7 @@ plfunc va_mkSurfs2
 .ok:
     xor eax, eax
 .ret:
-    add rsp, 24
+    add rsp, 40
     pop r15
     pop r14
     pop r13
@@ -108,6 +108,7 @@ plfunc va_rmSurfs
     push r12
     push r13
     push r14
+    sub rsp, 16
     mov rbx, [rdi + OFF_VAC_DRV]
     mov r12, rsi                ; ids
     mov r13d, edx               ; n
@@ -123,7 +124,7 @@ plfunc va_rmSurfs
     lea rsi, [rbx + VD_SURFS + rax]
     cmp dword [rsi + VS_USED], 0
     je .nx
-    push rsi
+    mov [rsp], rsi
     cmp dword [rsi + VS_ISGTT], 0
     je .fr_v
     mov rdi, [rbx + VD_GPU]
@@ -140,13 +141,14 @@ plfunc va_rmSurfs
     mov rdi, [rsp]
     mov rdi, [rdi + VS_CPU]
     call PLT.free
-    pop rdi
+    mov rdi, [rsp]
     xor eax, eax
     mov ecx, SZ_VSURF / 8
     rep stosq
 .nx: inc r14d
     jmp .l
 .ok: xor eax, eax
+    add rsp, 16
     pop r14
     pop r13
     pop r12

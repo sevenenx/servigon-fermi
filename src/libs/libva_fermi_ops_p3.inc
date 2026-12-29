@@ -6,7 +6,7 @@ pfunc fva_ren_pic
     push r13
     push r14
     push r15
-    sub rsp, 120                ; [rsp+0..56]=launch args, [rsp+64..103]=idct cb(40B), [rsp+104]=nb, [rsp+112]=bs
+    sub rsp, 136                ; [rsp+0..56]=launch, [64..103]=cb, [104]=nb, [112]=bs, [120]=tmp
     mov rbx, [rdi + OFF_VAC_DRV]
     mov eax, [rbx + VD_CURTGT]
     test eax, eax
@@ -108,11 +108,11 @@ pfunc fva_ren_pic
     call gpu_xrgb_to_nv12
     jmp .next
 .copy_s:
-    push rcx
+    mov [rsp + 120], rcx
     mov rdi, rbx
     mov rsi, rcx
     call fva_materialize_deint
-    pop rcx
+    mov rcx, [rsp + 120]
     mov dword [r12 + VS_PSRC], 0
     mov rax, [rcx + VS_SIZE]
     cmp rax, [r12 + VS_SIZE]

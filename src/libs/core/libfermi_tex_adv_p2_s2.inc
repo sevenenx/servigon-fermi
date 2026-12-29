@@ -57,7 +57,7 @@ pfunc fermi_tex_upload_mips
     push r13
     push r14
     push r15
-    sub rsp, 376                ; [rsp+0]=arg7, [16]=tic(32), [48]=tsc(32), [80]=l_off(48), [128]=l_tm(48), [176]=l_p(48), [224]=l_w(48), [272]=l_h(48), [320..375]=locals
+    sub rsp, 392                ; [rsp+0]=arg7, [16]=tic(32), [48]=tsc(32), [80..319]=lvl, [320..383]=locals
     mov rbx, rdi                ; ctx
     mov r12, rsi                ; st
     mov [rsp + 320], edx        ; w

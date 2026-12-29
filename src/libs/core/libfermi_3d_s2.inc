@@ -22,13 +22,13 @@ pfunc fermi_3d_upload_tex
     call PLT.fermi_alloc
     test rax, rax
     jz .om
-    push rax                    ; tva
+    mov [rsp + 336], rax        ; tva
     mov rdi, rbx
     mov rsi, rax
     mov rdx, r13
     mov rcx, r15
     call PLT.fermi_write
-    pop r13                     ; tva
+    mov r13, [rsp + 336]        ; tva
     test eax, eax
     jnz .ret
     mov r15d, [r12 + OFF_3D_NTIC]

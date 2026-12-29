@@ -16,6 +16,8 @@ extrn pci_iounmap
 extrn dma_alloc_attrs
 extrn dma_free_attrs
 extrn fermi_mmu_tlb_flush_ch0
+extrn fermi_pm_idle_start
+extrn fermi_pm_idle_stop
 extrn _copy_from_user
 extrn _copy_to_user
 

@@ -79,6 +79,7 @@
 .vs_sub:
     sub r8d, eax
 .vs_ok:
+    mov [rbp - 80], r8d         ; save vs across sor_msk calls
     mov r10d, [rbp - 76]        ; soff
     mov ecx, [rbp - 60]
     shl ecx, 2
@@ -95,23 +96,22 @@
     shl eax, 8
     or ecx, eax
     or ecx, r14d
+    mov r10d, [rbp - 76]
     mov rdi, rbx
     lea esi, [r10 + 0x61C128]
     mov edx, 0x010F7F3F
-    push r8
     call sor_msk
-    pop r8
+    mov r10d, [rbp - 76]
     mov rdi, rbx
     lea esi, [r10 + 0x61C1E8]
     mov edx, 0xFFFF
     mov ecx, r15d
-    push r8
     call sor_msk
-    pop r8
+    mov r10d, [rbp - 76]
     mov rdi, rbx
     lea esi, [r10 + 0x61C1EC]
     mov edx, 0xFFFFFF
-    mov ecx, r8d
+    mov ecx, [rbp - 80]
     call sor_msk
     jmp .clock
 .try_tmds:
@@ -123,6 +123,7 @@
     mov edx, 0x03030000
     xor ecx, ecx
     call sor_msk
+    mov r10d, [rbp - 76]
     mov dword [rbx + r10 + 0x61C00C], 0x01000300
     mov dword [rbx + r10 + 0x61C014], 0x00020000
 .clock:
@@ -133,7 +134,7 @@
     xor ecx, ecx
     call sor_msk
 .done:
-    add rsp, 40
+    add rsp, 56
     pop r15
     pop r14
     pop r13

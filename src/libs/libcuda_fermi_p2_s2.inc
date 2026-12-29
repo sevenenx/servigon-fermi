@@ -152,6 +152,7 @@ pendfunc cuLaunchKernel
 
 pfunc cuEventCreate
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .iv
     mov rbx, rdi
@@ -162,12 +163,12 @@ pfunc cuEventCreate
     jz .oom
     mov [rbx], rax
     xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .iv: mov eax, CUDA_ERROR_INVALID_VALUE
-    pop rbx
-    pret
+    jmp .ret
 .oom: mov eax, CUDA_ERROR_OUT_OF_MEMORY
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc cuEventCreate

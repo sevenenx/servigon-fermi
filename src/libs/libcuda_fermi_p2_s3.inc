@@ -1,5 +1,6 @@
 pfunc cuEventRecord
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .iv
     mov rbx, rdi
@@ -15,10 +16,11 @@ pfunc cuEventRecord
     mov [rbx + 16], rax
 .ok:
     xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .iv:
     mov eax, CUDA_ERROR_INVALID_VALUE
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc cuEventRecord

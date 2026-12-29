@@ -45,10 +45,10 @@ pfunc fermi_adv_resolve_msaa4
     mov rdx, [r15 + 24576 + FSC_BIN_BYTES_OFF]
     lea rcx, [g_rfp]
     call PLT.fermi_load_code
-    push rax
+    mov [rsp + 448], rax
     mov rdi, r15
     call PLT.free
-    pop rax
+    mov rax, [rsp + 448]
     test eax, eax
     jnz .e1
     mov rdi, rbx

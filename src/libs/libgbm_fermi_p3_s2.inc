@@ -95,11 +95,11 @@ pfunc gbm_surface_create
     mov r15d, r8d
     mov edi, ecx
     call gbm_norm_fmt
-    push rax
+    mov [rsp], rax
     mov edi, 1
     mov esi, SZ_GBM_SURF
     call PLT.calloc
-    pop rcx
+    mov rcx, [rsp]
     test rax, rax
     jz .null
     mov rbx, rax

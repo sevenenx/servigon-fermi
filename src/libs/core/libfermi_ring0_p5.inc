@@ -4,7 +4,7 @@
 
 ; static int r0_op_launch(rbx=ctx, r12d=op, r13=args, r14=cb0_ptr, r15=rep)
 plfunc r0_op_launch
-    sub rsp, 520                ; [rsp]=pb(512B, <=128 dwords)
+    sub rsp, 528                ; [rsp]=pb(512B, <=128 dwords)
     mov rdi, rsp
     mov dword [rdi + 0], 0x200408E0  ; CB_SIZE, CB_ADDR_H/L, CB_POS
     mov dword [rdi + 4], 256
@@ -102,6 +102,6 @@ plfunc r0_op_launch
 .ei:
     mov eax, -EINVAL
 .ret:
-    add rsp, 520
+    add rsp, 528
     pret
 pendfunc r0_op_launch

@@ -8,7 +8,7 @@ plfunc r0_submit_pb
     push rbx
     push r12
     push r13
-    sub rsp, 64                 ; [rsp]=fermi_submit_req(56B)
+    sub rsp, 72                 ; [rsp]=fermi_submit_req(56B)
     mov r12, r8
     mov r13d, ecx               ; async flag (0 or 1)
     test r13d, r13d
@@ -47,7 +47,7 @@ plfunc r0_submit_pb
     mov rcx, [rsp + 32]
     mov [r12 + REP_Q0], rcx
 .ret:
-    add rsp, 64
+    add rsp, 72
     pop r13
     pop r12
     pop rbx
@@ -59,6 +59,7 @@ plfunc r0_op_code_alloc
     push rbx
     push r12
     push r13
+    sub rsp, 8
     mov ecx, [r13 + 0]          ; bytes
     test ecx, ecx
     jz .ei
@@ -92,6 +93,7 @@ plfunc r0_op_code_alloc
 .ei:
     mov eax, -EINVAL
 .ret:
+    add rsp, 8
     pop r13
     pop r12
     pop rbx
@@ -100,7 +102,7 @@ pendfunc r0_op_code_alloc
 
 ; static int r0_op_dma_copy(rbx=ctx, r12d=op, r13=args, r15=rep)
 plfunc r0_op_dma_copy
-    sub rsp, 72                 ; [rsp]=pb(56B)
+    sub rsp, 80                 ; [rsp]=pb(56B)
     mov eax, [r13 + 0]          ; src_lo
     mov edx, [r13 + 16]         ; src_hi
     mov ecx, [r13 + 4]          ; dst_lo
@@ -151,6 +153,6 @@ plfunc r0_op_dma_copy
     mov edx, 14
     mov r8, r15
     call r0_submit_pb
-    add rsp, 72
+    add rsp, 80
     pret
 pendfunc r0_op_dma_copy

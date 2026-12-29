@@ -1,5 +1,6 @@
 pfunc fermi_prime_submit_async
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .e1
     test rsi, rsi
@@ -21,12 +22,12 @@ pfunc fermi_prime_submit_async
     xor dword [rbx + OFF_PM_CUR], 1
     mov dword [rbx + OFF_PM_PND], 1
     xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .e2: mov eax, -2
-    pop rbx
-    pret
+    jmp .ret
 .e1: mov eax, -1
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc fermi_prime_submit_async

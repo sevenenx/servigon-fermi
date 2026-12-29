@@ -32,7 +32,7 @@ extrn drm_simple_encoder_init
 extrn drm_connector_attach_encoder
 extrn delayed_work_timer_fn
 extrn timer_init_key
-extrn system_percpu_wq
+extrn system_unbound_wq
 extrn queue_delayed_work_on
 extrn __msecs_to_jiffies
 extrn cancel_delayed_work_sync
@@ -141,7 +141,7 @@ klfunc fermi_hpd_poll
     call PLT.__msecs_to_jiffies
     mov rcx, rax
     mov edi, K_WORK_CPU_UNBOUND
-    mov rsi, [system_percpu_wq]
+    mov rsi, [system_unbound_wq]
     lea rdx, [rbx + KMS_HPD_WORK]
     call PLT.queue_delayed_work_on
 .done:

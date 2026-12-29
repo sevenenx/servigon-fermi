@@ -22,7 +22,7 @@ plfunc read_bar1
     push r12
     push r13
     push r14
-    sub rsp, 104                ; [rsp]=req(64B), [rsp+64]=rep(32B)
+    sub rsp, 112                ; [rsp]=req(64B), [rsp+64]=rep(32B)
     mov rbx, rdi
     mov r12, rsi                ; off
     mov r13, rdx                ; dst
@@ -58,7 +58,7 @@ plfunc read_bar1
     mov rdx, r14
     call PLT.fermi_sock_read
 .ret:
-    add rsp, 104
+    add rsp, 112
     pop r14
     pop r13
     pop r12
@@ -68,6 +68,7 @@ pendfunc read_bar1
 
 plfunc ensure_stage
     push rbx
+    sub rsp, 8
     mov rbx, rdi
     cmp qword [rbx + OFF_FC_STAGE], 0
     jne .ok
@@ -79,9 +80,10 @@ plfunc ensure_stage
     test rax, rax
     jz .om
 .ok: xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .om: mov eax, -ENOMEM
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc ensure_stage

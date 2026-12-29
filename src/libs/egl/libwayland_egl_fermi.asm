@@ -17,6 +17,7 @@ pfunc wl_egl_window_create
     push rbx
     push r12
     push r13
+    sub rsp, 8
     test esi, esi
     jle .null
     test edx, edx
@@ -39,6 +40,7 @@ pfunc wl_egl_window_create
 .null:
     xor eax, eax
 .ret:
+    add rsp, 8
     pop r13
     pop r12
     pop rbx

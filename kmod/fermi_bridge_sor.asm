@@ -23,14 +23,14 @@ klfunc sor_msk
 kendfunc sor_msk
 
 ; void fermi_dp_setup_sor(struct fermi_dev *d, struct fermi_dp_port *p, const struct fermi_evo_mode *m)
-; Locals: -48=ratio(u64), -52=lkbps, -56=bdiff, -60=btu, -64=bvi, -68=bvf, -72=bva, -76=soff
+; Locals: -48=ratio(u64), -52=lkbps, -56=bdiff, -60=btu, -64=bvi, -68=bvf, -72=bva, -76=soff, -80=vs
 kfunc fermi_dp_setup_sor
     push rbx
     push r12
     push r13
     push r14
     push r15
-    sub rsp, 40
+    sub rsp, 56
     movzx eax, byte [rsi + DP_SOR_IDX]
     cmp eax, 1
     jb .done

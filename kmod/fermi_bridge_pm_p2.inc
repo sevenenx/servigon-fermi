@@ -95,6 +95,7 @@ kfunc fermi_pm_boost_turbo
     mov r12, [rbx + FDEV_BAR0]
     test r12, r12
     jz .enodev
+    mov dword [rbx + FDEV_PM_IDLE_SEC], 0
     cmp dword [rbx + FDEV_PM_MODE], 1
     jne .slow
     test byte [rbx + FDEV_LAUNCHES], 63 ; poll silicon therm every 64 submits (~0.2 ms)

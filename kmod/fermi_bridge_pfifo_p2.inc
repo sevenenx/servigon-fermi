@@ -45,6 +45,8 @@ klfunc pfifo_recover_nl
     call PLT.fermi_bridge_irq_set
 .cnt:
     mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF ; re-sync HW IB_PUT after recovery
+    mov rax, [rbx + FDEV_FENCE_SEQ]
+    mov [rbx + FDEV_COMP_SEQ], rax ; clear abandoned fence so next submit & PM idle recover cleanly
     inc dword [rbx + FDEV_RESET_CNT]
 .done:
     kret

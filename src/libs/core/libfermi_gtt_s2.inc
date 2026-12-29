@@ -62,17 +62,17 @@
 .cl_fd_ret:
     test r15d, r15d
     js .ret
-    push rax
+    mov [rsp + 216], rax
     mov edi, r15d
     call PLT.close
-    pop rax
+    mov rax, [rsp + 216]
     jmp .ret
 .enodev_r0:
     mov eax, -ENODEV
     jmp .ret
 .ei: mov eax, -EINVAL
 .ret:
-    add rsp, 200
+    add rsp, 232
     pop r15
     pop r14
     pop r13
@@ -85,7 +85,7 @@ pfunc fermi_gtt_free
     push rbx
     push r12
     push r13
-    sub rsp, 48
+    sub rsp, 56
     test rsi, rsi
     jz .z
     mov rbx, rdi                ; ctx
@@ -137,7 +137,7 @@ pfunc fermi_gtt_free
     jmp .ret
 .z: xor eax, eax
 .ret:
-    add rsp, 48
+    add rsp, 56
     pop r13
     pop r12
     pop rbx

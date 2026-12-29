@@ -12,6 +12,7 @@ pendfunc gbm_surface_has_free_buffers
 
 pfunc gbm_surface_destroy
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .r
     mov rbx, rdi
@@ -21,7 +22,8 @@ pfunc gbm_surface_destroy
     call gbm_bo_destroy
     mov rdi, rbx
     call PLT.free
-.r: pop rbx
+.r: add rsp, 8
+    pop rbx
     pret
 pendfunc gbm_surface_destroy
 

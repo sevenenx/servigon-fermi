@@ -66,6 +66,7 @@ pendfunc cuMemAllocHost
 
 pfunc cuMemFreeHost
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .ok
     lea rbx, [g_pins]
@@ -78,8 +79,7 @@ pfunc cuMemFreeHost
     cmp ecx, 64
     jb .loop
     mov eax, CUDA_ERROR_INVALID_VALUE
-    pop rbx
-    pret
+    jmp .ret
 .found:
     cmp dword [rbx + PIN_ISGTT], 0
     je .free_cpu
@@ -97,6 +97,8 @@ pfunc cuMemFreeHost
     rep stosq
 .ok:
     xor eax, eax
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc cuMemFreeHost

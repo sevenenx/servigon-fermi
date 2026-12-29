@@ -145,6 +145,7 @@ pendfunc fermi_shm_attach
 ; void fermi_shm_detach(fermi_ctx_t *ctx)
 pfunc fermi_shm_detach
     push rbx
+    sub rsp, 8
     mov rbx, rdi
     mov rdi, [rbx + OFF_FC_SHM]
     test rdi, rdi
@@ -159,6 +160,7 @@ pfunc fermi_shm_detach
     mov dword [rbx + OFF_FC_REFD], -1
     call PLT.close
 .done:
+    add rsp, 8
     pop rbx
     pret
 pendfunc fermi_shm_detach

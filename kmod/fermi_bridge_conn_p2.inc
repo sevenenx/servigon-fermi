@@ -138,7 +138,7 @@ kfunc fermi_hpd_start
     call PLT.__msecs_to_jiffies
     mov rcx, rax
     mov edi, K_WORK_CPU_UNBOUND
-    mov rsi, [system_percpu_wq]
+    mov rsi, [system_unbound_wq]
     lea rdx, [rbx + KMS_HPD_WORK]
     call PLT.queue_delayed_work_on
     pop rbx

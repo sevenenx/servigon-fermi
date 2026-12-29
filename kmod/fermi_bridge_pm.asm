@@ -20,6 +20,9 @@ NV_SOR1_PWR        = 0x61C804
 NV_SOR2_PWR        = 0x61D004
 NV_SOR3_PWR        = 0x61D804
 GF108_THERM_LIMIT  = 75
+GF108_IDLE_BAL_S   = 2
+GF108_IDLE_DEEP_S  = 4
+K_TIMER_IRQSAFE    = 0x200000
 GF108_VID_TURBO    = 17
 GF108_VID_BAL      = 23
 GF108_VID_IDLE     = 26
@@ -31,6 +34,12 @@ extrn mutex_unlock
 extrn __udelay
 extrn _copy_from_user
 extrn _copy_to_user
+extrn delayed_work_timer_fn
+extrn timer_init_key
+extrn system_unbound_wq
+extrn queue_delayed_work_on
+extrn __msecs_to_jiffies
+extrn cancel_delayed_work_sync
 
 section '.text' executable align 16
 

@@ -25,10 +25,10 @@
     mov rdx, r14
     mov rcx, r13
     call PLT.fread
-    push rax
+    mov [rsp], rax
     mov rdi, r13
     call PLT.fclose
-    pop rax
+    mov rax, [rsp]
     cmp rax, r14
     jne .eio
     mov rdi, rbx

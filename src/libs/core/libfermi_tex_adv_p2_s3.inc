@@ -15,15 +15,12 @@
     call PLT.fermi_alloc
     test rax, rax
     jz .set_om
-    push rax                    ; tmp
+    mov [rsp + 376], rax        ; tmp
     mov rdi, rbx
     mov rsi, rax
     mov rdx, r13
-    mov rcx, [rsp + 376]        ; sz (+8)
+    mov rcx, [rsp + 368]        ; sz
     call PLT.fermi_write
-    mov eax, [rsp + 136 + r15*4] ; l_tm[l] (+8)
-    mov [rsp + 8], rax          ; arg7? wait: stack pushed 8B! let's pop first into r8!
-    pop r8                      ; tmp
     mov eax, [rsp + 128 + r15*4]
     mov [rsp], rax              ; arg7 = l_tm[l]
     mov edx, [rsp + 224 + r15*4]
@@ -32,23 +29,13 @@
     mov rcx, [rsp + 352]
     add rcx, rax                ; bl_va + l_off[l]
     mov r9d, [rsp + 272 + r15*4] ; h
-    push r8
     mov rdi, rbx
-    mov rsi, r8
-    mov r8d, [rsp + 184 + r15*4] ; l_p[l] (+8)
-    ; Wait: stack shifted by push r8 -> [rsp] is r8, arg7 was at [rsp+8]! Move arg7 properly:
-    pop rsi                     ; tmp
-    push rsi
-    sub rsp, 16                 ; [rsp]=arg7, [rsp+16]=tmp
-    mov eax, [rsp + 152 + r15*4] ; l_tm[l] (+24)
-    mov [rsp], rax
-    mov rdi, rbx
-    mov r8d, [rsp + 200 + r15*4] ; l_p[l] (+24)
+    mov rsi, [rsp + 376]        ; tmp
+    mov r8d, [rsp + 176 + r15*4] ; l_p[l]
     call m2mf_swizzle
-    add rsp, 16
-    mov [rsp + 368], eax        ; rc (+8)
-    pop rsi                     ; tmp
+    mov [rsp + 360], eax        ; rc
     mov rdi, rbx
+    mov rsi, [rsp + 376]        ; tmp
     call PLT.fermi_free
     lea eax, [r15 + 1]
     cmp eax, [rsp + 344]
@@ -143,7 +130,7 @@
     call PLT.free
     mov eax, -ENOMEM
 .ret:
-    add rsp, 376
+    add rsp, 392
     pop r15
     pop r14
     pop r13

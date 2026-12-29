@@ -17,7 +17,7 @@ extrn fermi_v60_userptr_dma
 section '.text' executable align 16
 
 pfunc fermi_alloc
-    sub rsp, 88                 ; [rsp]=a[10](40B), [rsp+48]=rep(32B)
+    sub rsp, 96                 ; [rsp]=a[10](40B), [rsp+48]=rep(32B)
     test rdi, rdi
     jz .zero
     test rsi, rsi
@@ -47,11 +47,11 @@ pfunc fermi_alloc
     test eax, eax
     jnz .zero
     mov rax, [rsp + 48 + REP_Q0]
-    add rsp, 88
+    add rsp, 96
     pret
 .zero:
     xor eax, eax
-    add rsp, 88
+    add rsp, 96
     pret
 pendfunc fermi_alloc
 
@@ -89,7 +89,7 @@ pfunc fermi_dma_copy
     push r13
     push r14
     push r15
-    sub rsp, 104                ; [rsp]=a[10](40B), [rsp+48]=rep(32B), [rsp+80]=tot, [rsp+88]=pos, [rsp+96]=async
+    sub rsp, 120                ; [rsp]=a[10](40B), [48]=rep(32B), [80]=tot, [88]=pos, [96]=async, [104]=chunk
     mov rbx, rdi
     mov r12, rsi                ; src_va
     mov r13, rdx                ; dst_va
@@ -109,32 +109,32 @@ pfunc fermi_dma_copy
 .c2: cmp rax, 65536
     jbe .c3
     and rax, -512
-.c3: push rax                   ; save chunk
+.c3: mov [rsp + 104], rax       ; save chunk
     mov r8, r12
     add r8, rcx                 ; s
     mov r9, r13
     add r9, rcx                 ; d
-    mov [rsp + 8], r8d
-    mov [rsp + 12], r9d
-    mov [rsp + 16], eax
-    mov dword [rsp + 20], 1
+    mov [rsp + 0], r8d
+    mov [rsp + 4], r9d
+    mov [rsp + 8], eax
+    mov dword [rsp + 12], 1
     shr r8, 32
-    mov [rsp + 24], r8d
+    mov [rsp + 16], r8d
     shr r9, 32
-    mov [rsp + 28], r9d
+    mov [rsp + 20], r9d
+    mov qword [rsp + 24], 0
     mov qword [rsp + 32], 0
-    mov qword [rsp + 40], 0
-    cmp dword [rsp + 104], 0
+    cmp dword [rsp + 96], 0
     je .sync_dma
     test r15, r15
     jnz .async_rep
     mov rdi, rbx
     mov esi, FIPC_OP_DMA_ASYNC
-    lea rdx, [rsp + 8]
+    mov rdx, rsp
     xor ecx, ecx
     xor r8d, r8d
     call PLT.fermi_rpc_noreply
-    pop rcx
+    mov rcx, [rsp + 104]
     test eax, eax
     jnz .ret
     add [rsp + 88], rcx
@@ -146,12 +146,12 @@ pfunc fermi_dma_copy
     mov esi, FIPC_OP_DMA_CPY
 .do_rpc:
     mov rdi, rbx
-    lea rdx, [rsp + 8]
+    mov rdx, rsp
     xor ecx, ecx
     xor r8d, r8d
-    lea r9, [rsp + 56]
+    lea r9, [rsp + 48]
     call PLT.fermi_rpc
-    pop rcx
+    mov rcx, [rsp + 104]
     test eax, eax
     jnz .ret
     mov rdx, [rsp + 48 + REP_Q0]
@@ -165,7 +165,7 @@ pfunc fermi_dma_copy
     mov [r15], rax
 .z: xor eax, eax
 .ret:
-    add rsp, 104
+    add rsp, 120
     pop r15
     pop r14
     pop r13

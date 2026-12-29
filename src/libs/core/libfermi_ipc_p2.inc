@@ -25,7 +25,7 @@ pfunc fermi_rpc_noreply
     push r12
     push r13
     push r14
-    sub rsp, 104
+    sub rsp, 112
     mov rbx, rdi
     mov r12, rcx
     mov r13, r8
@@ -79,17 +79,17 @@ pfunc fermi_rpc_noreply
     jz .set_len
     test r13, r13
     jz .set_len
-    push rax
+    mov [rsp + 96], rax
     lea rdi, [rbx + OFF_FC_TXBUF + rax]
     mov rsi, r12
     mov rdx, r13
     call PLT.memcpy
-    pop rax
+    mov rax, [rsp + 96]
     add rax, r13
 .set_len: mov [rbx + OFF_FC_TXLEN], rax
     mov dword [rbx + OFF_FC_ASYNC], 1
     xor eax, eax
-.ret: add rsp, 104
+.ret: add rsp, 112
     pop r14
     pop r13
     pop r12

@@ -35,7 +35,7 @@
 .err:
     mov eax, VA_STATUS_ERR_PARAM
 .ret:
-    add rsp, 120
+    add rsp, 136
     pop r15
     pop r14
     pop r13
@@ -46,6 +46,7 @@ pendfunc fva_ren_pic
 
 pfunc fva_end_pic
     push rbx
+    sub rsp, 8
     mov rbx, [rdi + OFF_VAC_DRV]
     mov eax, [rbx + VD_CURTGT]
     test eax, eax
@@ -62,6 +63,7 @@ pfunc fva_end_pic
     xor edx, edx
     call PLT.fermi_sync
     xor eax, eax
+    add rsp, 8
     pop rbx
     pret
 pendfunc fva_end_pic

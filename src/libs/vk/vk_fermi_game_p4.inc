@@ -108,6 +108,7 @@ pfunc vk_fermi_fill_adv_draw
     cmp edx, 8
     jb .img_lp
 .done:
+    xor eax, eax
     pop r12
     pop rbx
     pret

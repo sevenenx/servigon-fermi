@@ -146,6 +146,7 @@ pendfunc gbm_create_device
 
 pfunc gbm_device_destroy
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .done
     mov rbx, rdi
@@ -157,6 +158,7 @@ pfunc gbm_device_destroy
     mov rdi, rbx
     call PLT.free
 .done:
+    add rsp, 8
     pop rbx
     pret
 pendfunc gbm_device_destroy

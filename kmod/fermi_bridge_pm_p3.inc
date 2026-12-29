@@ -15,6 +15,7 @@ kfunc fermi_pm_ensure_scanout_clk
     jz .done
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_lock
+    mov dword [rbx + FDEV_PM_IDLE_SEC], 0 ; prevent XBAR re-drop before EVO sets SOR_PWR=1
     mov eax, [r12 + NV_CLK_OUT_DIV_XBR]
     and eax, 0x3F
     cmp eax, 2
@@ -58,6 +59,7 @@ kfunc fermi_pm_exec
     call PLT.mutex_lock
     cmp dword [r12 + UPM_CMD], 2
     jne .deep
+    mov dword [rbx + FDEV_PM_IDLE_SEC], 0
     call pm_set_balanced_nl
     jmp .unlk
 .deep:
@@ -129,3 +131,5 @@ kfunc fermi_ioctl_pm
     pop rbx
     kret
 kendfunc fermi_ioctl_pm
+
+include 'fermi_bridge_pm_idle.inc'

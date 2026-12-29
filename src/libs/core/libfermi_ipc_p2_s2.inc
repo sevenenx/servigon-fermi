@@ -109,6 +109,7 @@ pendfunc fermi_open
 
 pfunc fermi_close
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .r
     mov rbx, rdi
@@ -145,6 +146,7 @@ pfunc fermi_close
 .fr:
     mov rdi, rbx
     call PLT.free
-.r: pop rbx
+.r: add rsp, 8
+    pop rbx
     pret
 pendfunc fermi_close

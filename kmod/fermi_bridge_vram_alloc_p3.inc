@@ -15,6 +15,7 @@ kfunc fermi_r0_res_init
     mov dword [rbx + FDEV_PM_MHZ], 540
     mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF ; sync HW IB_PUT once on first submit
     mov qword [rbx + FDEV_FENCE_SEQ], 16 ; start above cold-boot init seq=1
+    mov qword [rbx + FDEV_COMP_SEQ], 16 ; cold-boot fence parity (diff=0 < 12 backpressure!)
     mov rdi, r12
     mov esi, 1
     xor edx, edx
@@ -82,6 +83,8 @@ kfunc fermi_r0_res_init
     test rax, rax
     jz .enomem
     mov [rbx + FDEV_VRAM_SLOTS], rax
+    mov rdi, rbx
+    call PLT.fermi_pm_idle_start
     xor eax, eax
     jmp .ret
 .enomem:
@@ -101,6 +104,8 @@ kfunc fermi_r0_res_fini
     push r12
     mov rbx, rdi
     mov r12, rsi
+    mov rdi, rbx
+    call PLT.fermi_pm_idle_stop
     mov rdi, [rbx + FDEV_VRAM_SLOTS]
     call PLT.kfree
     mov qword [rbx + FDEV_VRAM_SLOTS], 0

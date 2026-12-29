@@ -78,7 +78,7 @@ pfunc fermi_gtt_alloc
     push r13
     push r14
     push r15
-    sub rsp, 200
+    sub rsp, 232
     test rdi, rdi
     jz .ei
     cmp dword [rdi + OFF_FC_R0], 0
@@ -175,14 +175,14 @@ pfunc fermi_gtt_alloc
     mov eax, [rdx + 16]         ; fd_tmp
     test r15d, r15d
     js .take_fd
-    push rdx
-    push r8
-    push r9
+    mov [rsp + 192], rdx
+    mov [rsp + 200], r8
+    mov [rsp + 208], r9
     mov edi, eax
     call PLT.close
-    pop r9
-    pop r8
-    pop rdx
+    mov r9, [rsp + 208]
+    mov r8, [rsp + 200]
+    mov rdx, [rsp + 192]
     jmp .cnext
 
 include 'libfermi_gtt_s2.inc'

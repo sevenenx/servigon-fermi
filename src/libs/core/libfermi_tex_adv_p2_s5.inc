@@ -39,13 +39,13 @@
     mov qword [rsp + 40], 0
     mov qword [rsp + 48], 0
     mov qword [rsp + 56], 0
-    push r8
+    mov [rsp + 64], r8
     mov rdi, rbx
     mov esi, r8d
-    lea rdx, [rsp + 8]
-    lea rcx, [rsp + 40]
+    mov rdx, rsp
+    lea rcx, [rsp + 32]
     call write_tic_tsc
-    pop r8
+    mov r8, [rsp + 64]
     test eax, eax
     jnz .ret
     mov rcx, [rbp + 40]         ; slot_out*
@@ -53,7 +53,7 @@
     jz .ret
     mov [rcx], r8d
 .ret:
-    add rsp, 72
+    add rsp, 88
     pop r15
     pop r14
     pop r13

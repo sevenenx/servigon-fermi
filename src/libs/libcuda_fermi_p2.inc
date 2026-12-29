@@ -2,6 +2,7 @@
 
 pfunc cuCtxDestroy
     push rbx
+    sub rsp, 8
     test rdi, rdi
     jz .ic
     mov rbx, rdi
@@ -14,10 +15,11 @@ pfunc cuCtxDestroy
     mov rdi, rbx
     call PLT.free
     xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .ic:
     mov eax, CUDA_ERROR_INVALID_CONTEXT
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc cuCtxDestroy
@@ -41,6 +43,7 @@ pendfunc cuCtxSynchronize
 
 pfunc cuMemAlloc
     push rbx
+    sub rsp, 8
     mov rax, [g_fcu_cur_ctx]
     test rax, rax
     jz .ic
@@ -57,15 +60,14 @@ pfunc cuMemAlloc
     jz .oom
     mov [rbx], rax
     xor eax, eax
-    pop rbx
-    pret
+    jmp .ret
 .ic: mov eax, CUDA_ERROR_INVALID_CONTEXT
-    pop rbx
-    pret
+    jmp .ret
 .iv: mov eax, CUDA_ERROR_INVALID_VALUE
-    pop rbx
-    pret
+    jmp .ret
 .oom: mov eax, CUDA_ERROR_OUT_OF_MEMORY
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc cuMemAlloc

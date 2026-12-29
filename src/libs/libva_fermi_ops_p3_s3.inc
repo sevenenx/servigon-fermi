@@ -14,7 +14,8 @@ pfunc fva_der_img
     cmp dword [r13 + VS_USED], 0
     je .err
     mov r14, rdx                ; im
-    push rsi
+    sub rsp, 16
+    mov [rsp + 8], rsi
     mov rdi, r14
     xor eax, eax
     mov ecx, SZ_VAIMAGE / 8
@@ -37,7 +38,6 @@ pfunc fva_der_img
     mov [r14 + OFF_VAI_P0 + 4], eax
     imul eax, [r13 + VS_H]
     mov [r14 + OFF_VAI_O0 + 4], eax
-    sub rsp, 16
     lea rax, [r14 + OFF_VAI_BUF]
     mov [rsp], rax
     mov rdi, rbx
@@ -47,8 +47,8 @@ pfunc fva_der_img
     mov r8d, 1
     xor r9d, r9d
     call fva_mk_buf
+    mov rsi, [rsp + 8]
     add rsp, 16
-    pop rsi
     mov eax, [r14 + OFF_VAI_BUF]
     mov [r14], eax
     imul rcx, rax, SZ_VBUF

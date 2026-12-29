@@ -5,7 +5,7 @@
 ; int fermi_v60_userptr_dma(ctx, user_ptr, vram_va, size, dir, gpu_ns_out)
 pfunc fermi_v60_userptr_dma
     push rbx
-    sub rsp, 48
+    sub rsp, 56
     test rdi, rdi
     jz .einval
     cmp dword [rdi + OFF_FC_R0], 0
@@ -31,7 +31,7 @@ pfunc fermi_v60_userptr_dma
 .enodev: mov eax, -ENODEV
     jmp .ret
 .einval: mov eax, -EINVAL
-.ret: add rsp, 48
+.ret: add rsp, 56
     pop rbx
     pret
 pendfunc fermi_v60_userptr_dma

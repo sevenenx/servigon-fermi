@@ -1,5 +1,6 @@
 pfunc fva_materialize_deint
     push rbx
+    sub rsp, 8
     test rsi, rsi
     jz .done
     mov eax, [rsi + VS_PSRC]
@@ -21,6 +22,7 @@ pfunc fva_materialize_deint
     mov dword [rbx + VS_PSRC], 0
     mov dword [rbx + VS_PMODE], 0
 .done:
+    add rsp, 8
     pop rbx
     pret
 pendfunc fva_materialize_deint

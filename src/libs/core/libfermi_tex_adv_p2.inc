@@ -7,7 +7,7 @@ pfunc fermi_tex_upload_dxt
     push r13
     push r14
     push r15
-    sub rsp, 120                ; [rsp]=arg7, [rsp+16]=tic(32B), [rsp+48]=tsc(32B), [rsp+80..119]=locals
+    sub rsp, 136                ; [rsp]=arg7, [rsp+16]=tic(32B), [rsp+48]=tsc(32B), [rsp+80..127]=locals
     mov rbx, rdi                ; ctx
     mov r12, rsi                ; st
     mov [rsp + 80], edx         ; w
@@ -66,11 +66,11 @@ pfunc fermi_tex_upload_dxt
     mov r8d, [rsp + 112]
     mov r9d, r13d
     call m2mf_swizzle
-    push rax
+    mov [rsp + 120], rax
     mov rdi, rbx
-    mov rsi, [rsp + 112]        ; tmp (shifted +8)
+    mov rsi, [rsp + 104]        ; tmp
     call PLT.fermi_free
-    pop rax
+    mov rax, [rsp + 120]
     test eax, eax
     jnz .ret
     mov r13d, [r12 + OFF_3D_NTIC]
@@ -131,7 +131,7 @@ pfunc fermi_tex_upload_dxt
     jmp .ret
 .om: mov eax, -ENOMEM
 .ret:
-    add rsp, 120
+    add rsp, 136
     pop r15
     pop r14
     pop r13

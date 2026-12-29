@@ -16,6 +16,7 @@ section '.text' executable align 16
 ; static int ensure_gtt_stage(ctx) -> eax (1=ready, 0=unavail)
 plfunc ensure_gtt_stage
     push rbx
+    sub rsp, 8
     mov rbx, rdi
     mov eax, [rbx + OFF_FC_GTT_OK]
     test eax, eax
@@ -30,12 +31,13 @@ plfunc ensure_gtt_stage
     mov dword [rbx + OFF_FC_GTT_OK], 1
 .ready:
     mov eax, 1
-    pop rbx
-    pret
+    jmp .ret
 .fail:
     mov dword [rbx + OFF_FC_GTT_OK], -1
 .no:
     xor eax, eax
+.ret:
+    add rsp, 8
     pop rbx
     pret
 pendfunc ensure_gtt_stage

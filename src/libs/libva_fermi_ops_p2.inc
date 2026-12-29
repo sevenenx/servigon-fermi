@@ -28,7 +28,7 @@ pfunc fva_mk_buf
     mov eax, VA_STATUS_ERR_ALLOC
     jmp .ret
 .got:
-    push rcx
+    mov [rsp], rcx
     lea rbx, [rbx + VD_BUFS + rax]
     mov qword [rbx], 0
     mov qword [rbx + 8], 0
@@ -55,7 +55,7 @@ pfunc fva_mk_buf
     mov rdx, r15
     call PLT.memcpy
 .no_cp:
-    pop rcx
+    mov rcx, [rsp]
     mov [r14], ecx
     xor eax, eax
 .ret:
@@ -67,9 +67,9 @@ pfunc fva_mk_buf
     pop rbx
     pret
 pendfunc fva_mk_buf
-
 pfunc fva_rm_buf
     push rbx
+    sub rsp, 8
     mov rbx, [rdi + OFF_VAC_DRV]
     test esi, esi
     jz .ok
@@ -87,10 +87,10 @@ pfunc fva_rm_buf
     mov qword [rbx + 24], 0
 .ok:
     xor eax, eax
+    add rsp, 8
     pop rbx
     pret
 pendfunc fva_rm_buf
-
 pfunc fva_map_buf
     push rbx
     push r12
@@ -153,9 +153,9 @@ pfunc fva_map_buf
     pop rbx
     pret
 pendfunc fva_map_buf
-
 pfunc fva_unmap_buf
     push rbx
+    sub rsp, 8
     mov rbx, [rdi + OFF_VAC_DRV]
     test esi, esi
     jz .ok
@@ -185,10 +185,10 @@ pfunc fva_unmap_buf
     call PLT.fermi_write
 .ok:
     xor eax, eax
+    add rsp, 8
     pop rbx
     pret
 pendfunc fva_unmap_buf
-
 pfunc fva_beg_pic
     mov rax, [rdi + OFF_VAC_DRV]
     mov [rax + VD_CURTGT], edx

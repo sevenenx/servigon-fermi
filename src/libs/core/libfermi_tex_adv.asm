@@ -149,7 +149,7 @@ plfunc write_tic_tsc
     push r12
     push r13
     push r14
-    sub rsp, 264                ; [rsp]=pb[64](256B), [rsp+256]=n(4B)
+    sub rsp, 272                ; [rsp]=pb[64](256B), [rsp+256]=n(4B)
     mov rbx, rdi
     mov r12d, esi               ; slot
     mov r13, rdx                ; tic
@@ -184,7 +184,7 @@ plfunc write_tic_tsc
     mov rsi, rsp
     mov edx, eax
     call PLT.fermi_push_raw_async
-    add rsp, 264
+    add rsp, 272
     pop r14
     pop r13
     pop r12

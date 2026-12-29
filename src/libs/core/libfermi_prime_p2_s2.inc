@@ -28,7 +28,7 @@ pendfunc fermi_prime_fini
 
 ; static int launch_pack(ctx, pm, src_va, dst_va, async)
 plfunc launch_pack
-    sub rsp, 104                ; [rsp+0..56]=launch stack args, [rsp+64..95]=cb(32B)
+    sub rsp, 112                ; [rsp+0..56]=launch stack args, [rsp+64..95]=cb(32B)
     cmp dword [rsi + OFF_PM_TGTT], 0
     je .p565
     mov r9d, [rsi + OFF_PM_RTW]
@@ -42,7 +42,7 @@ plfunc launch_pack
     mov rcx, rax
     xor r9d, r9d                ; gpu_ns = NULL
     call PLT.fermi_dma_copy
-    add rsp, 104
+    add rsp, 112
     pret
 .p565:
     mov [rsp + 64], rdx         ; src_va
@@ -72,7 +72,7 @@ plfunc launch_pack
     mov r9d, 32                 ; bx
     mov esi, [rsi + OFF_PM_C2]
     call PLT.fermi_launch
-    add rsp, 104
+    add rsp, 112
     pret
 .p1x1:
     mov eax, [rsi + OFF_PM_RTW]
@@ -87,7 +87,7 @@ plfunc launch_pack
     mov qword [rsp], 1          ; by
     mov esi, [rsi + OFF_PM_C1]
     call PLT.fermi_launch
-    add rsp, 104
+    add rsp, 112
     pret
 pendfunc launch_pack
 

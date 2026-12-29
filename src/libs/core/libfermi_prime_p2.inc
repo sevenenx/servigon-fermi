@@ -16,7 +16,7 @@ pfunc fermi_prime_init
     mov r13d, edx               ; rt_w
     mov r14d, ecx               ; w
     mov r15d, r8d               ; h
-    push r9                     ; scale2x
+    mov [rsp + 560], r9         ; scale2x
     call init_lut565
     mov rdi, r12
     xor eax, eax
@@ -27,7 +27,7 @@ pfunc fermi_prime_init
     mov [r12 + OFF_PM_RTW], r13d
     mov [r12 + OFF_PM_W], r14d
     mov [r12 + OFF_PM_H], r15d
-    pop r9
+    mov r9, [rsp + 560]
     mov [r12 + OFF_PM_S2X], r9d
     mov r14, [rbp + 16]         ; shader_dir
     test r14, r14
@@ -46,12 +46,12 @@ pfunc fermi_prime_init
     test eax, 3
     jnz .fb_565
     shl rax, 2                  ; gsz = rt_w * h * 4
-    push rax
+    mov [rsp + 552], rax
     mov rdi, rbx
     mov rsi, rax
     lea rdx, [r12 + OFF_PM_GTT]
     call PLT.fermi_gtt_alloc
-    pop rsi
+    mov rsi, [rsp + 552]
     test eax, eax
     jnz .gtt_fail
     mov rdi, rbx
