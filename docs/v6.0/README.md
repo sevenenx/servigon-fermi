@@ -31,8 +31,8 @@ flowchart TD
         DRM["Atomic Dual-DP 1920x1200@60Hz KMS + /dev/dri/renderD* (7 DRM_RENDER_ALLOW IOCTLs)"]
         ENG["PFIFO Submit + Adaptive Spin / Direct Kernel MSI Wait + <10ms Watchdog"]
         UPTR["Zero-Copy pin_user_pages_fast() Scatter-Gather 0x9039 M2MF DMA"]
-        PM["Ring-0 PowerMizer (17 <-> 540 <-> 1575 MHz) + 75C Thermal Guard + 5-Pin GPIO VID"]
-        HEAP["Per-FD 480 MiB VRAM Heap + 512 MiB 40-bit PCIe GTT + PRAMIN-LOCK (FDEV_DISP_LOCK)"]
+        PM["Ring-0 PowerMizer (17 <-> 540 <-> 1575 MHz) + Quiesced 75/68C Hysteresis + 5-Pin GPIO VID"]
+        HEAP["Per-FD 432 MiB Gap-Safe Linear VRAM (+48 MiB Tiled) + 512 MiB 40-bit PCIe GTT + PRAMIN-LOCK"]
     end
 
     subgraph HW["NVIDIA GF108M Silicon (PCI 0000:01:00.0, 96 Cores, 1.0 GiB VA)"]

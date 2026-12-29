@@ -1,11 +1,10 @@
 ; =============================================================================
-; fermi_bridge_pm_idle.inc - Ring-0 Automatic Dynamic PowerMizer Idle & Thermal
+; fermi_bridge_pm_idle.inc - Ring-0 Quiesced Dynamic PowerMizer Idle (v6.0.3)
 ; Periodic 1s delayed_work on system_unbound_wq (0 ns added to submit hotpath):
-;   * 2s idle in Turbo (1575 MHz / 1.06V) -> Balanced (540 MHz / 0.91V)
-;   * 4s idle in Balanced (540 MHz / 0.91V) -> Deep Idle (17 MHz / 0.84V)
-;     (keeps XBAR=270 MHz while DP monitors ON; drops XBAR=45 MHz when all OFF)
-;   * Background >=75C thermal guard even without new submits
-; Strict lock order: acquires ONLY FDEV_PM_LOCK (Level 2), zero nesting!
+;   * NEVER modifies clocks/PLL/Vcore while GPU is active (.active -> resched!)
+;   * Every idle transition takes PFIFO_LOCK(1) -> verifies FENCE==COMP -> PM_LOCK(2)
+;   * 2s idle Turbo (1575) -> Balanced (540); 4s idle Balanced -> Deep Idle (17 MHz)
+;   * Keeps XBAR=270 MHz while DP monitors ON; drops XBAR=45 MHz when all OFF
 ; =============================================================================
 
 ; static void fermi_pm_idle_poll(struct work_struct *w)
@@ -33,102 +32,86 @@ klfunc fermi_pm_idle_poll
 .idle_chk:
     mov ecx, [rbx + FDEV_PM_MODE]
     cmp ecx, 1
-    je .from_turbo
+    je .chk_turbo
     test ecx, ecx
-    jz .from_bal
+    jz .chk_bal
     cmp eax, GF108_IDLE_DEEP_S
     jb .resched
-    mov eax, [r12 + NV_SOR1_PWR]
-    or eax, [r12 + NV_SOR2_PWR]
-    or eax, [r12 + NV_SOR3_PWR]
-    test eax, 1
+    mov edx, [r12 + NV_SOR1_PWR]
+    or edx, [r12 + NV_SOR2_PWR]
+    or edx, [r12 + NV_SOR3_PWR]
+    test edx, 1
     jnz .resched                ; monitor ON -> keep XBAR >= 270 MHz (Gate D8)
-    mov eax, [r12 + NV_CLK_OUT_DIV_XBR]
-    and eax, 0x3F
-    cmp eax, 22
+    mov edx, [r12 + NV_CLK_OUT_DIV_XBR]
+    and edx, 0x3F
+    cmp edx, 22
     jae .resched
-    lea rdi, [rbx + FDEV_PM_LOCK]
-    call PLT.mutex_lock
-    cmp dword [rbx + FDEV_PM_MODE], 2
-    jne .unlk_resched
-    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_DEEP_S
-    jb .unlk_resched
-    mov eax, [r12 + NV_SOR1_PWR]
-    or eax, [r12 + NV_SOR2_PWR]
-    or eax, [r12 + NV_SOR3_PWR]
-    test eax, 1
-    jnz .unlk_resched
-    mov r8, r12
-    mov esi, NV_CLK_OUT_DIV_XBR
-    mov edx, 0x3F
-    mov ecx, 22                 ; 45 MHz ultra-cool XBAR while all monitors OFF
-    call pm_mask32
-    jmp .unlk_resched
-.from_turbo:
+    jmp .do_transition
+.chk_turbo:
     mov edx, [r12 + NV_PTHERM_TEMP]
     and edx, 0x1FF
     cmp edx, GF108_THERM_LIMIT
-    jae .drop_bal
+    jae .do_transition
     cmp eax, GF108_IDLE_BAL_S
     jb .resched
-.drop_bal:
-    lea rdi, [rbx + FDEV_PM_LOCK]
-    call PLT.mutex_lock
-    cmp dword [rbx + FDEV_PM_MODE], 1
-    jne .unlk_resched
-    mov edx, [r12 + NV_PTHERM_TEMP]
-    and edx, 0x1FF
-    cmp edx, GF108_THERM_LIMIT
-    jb .chk_bal_idle
-    inc dword [rbx + FDEV_THROTTLE_CNT]
-    call pm_set_balanced_nl
-    jmp .unlk_resched
-.chk_bal_idle:
-    cmp r13, [rbx + FDEV_FENCE_SEQ]
-    jne .unlk_resched
-    cmp r13, [rbx + FDEV_COMP_SEQ]
-    jne .unlk_resched
-    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_BAL_S
-    jb .unlk_resched
-    call pm_set_balanced_nl
-    jmp .unlk_resched
-.from_bal:
+    jmp .do_transition
+.chk_bal:
     cmp eax, GF108_IDLE_DEEP_S
     jb .resched
-    lea rdi, [rbx + FDEV_PM_LOCK]
+.do_transition:
+    ; Strict ascending lock order: PFIFO_LOCK(1) -> verify quiesced -> PM_LOCK(2)
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
-    cmp dword [rbx + FDEV_PM_MODE], 0
-    jne .unlk_resched
     cmp r13, [rbx + FDEV_FENCE_SEQ]
-    jne .unlk_resched
+    jne .unlk_pf
     cmp r13, [rbx + FDEV_COMP_SEQ]
-    jne .unlk_resched
-    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_DEEP_S
-    jb .unlk_resched
-    call pm_set_deep_idle_nl
-    jmp .unlk_resched
-.active:
-    mov [rbx + FDEV_PM_LAST_SEQ], r13
-    mov dword [rbx + FDEV_PM_IDLE_SEC], 0
-    cmp dword [rbx + FDEV_PM_MODE], 1
-    jne .resched
-    mov edx, [r12 + NV_PTHERM_TEMP]
-    and edx, 0x1FF
-    cmp edx, GF108_THERM_LIMIT
-    jb .resched
+    jne .unlk_pf
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_lock
-    cmp dword [rbx + FDEV_PM_MODE], 1
-    jne .unlk_resched
+    mov ecx, [rbx + FDEV_PM_MODE]
+    cmp ecx, 1
+    je .do_from_turbo
+    test ecx, ecx
+    jz .do_from_bal
+    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_DEEP_S
+    jb .unlk_both
+    mov eax, [r12 + NV_SOR1_PWR]
+    or eax, [r12 + NV_SOR2_PWR]
+    or eax, [r12 + NV_SOR3_PWR]
+    test eax, 1
+    jnz .unlk_both
+    pm_rmw32 r12, NV_CLK_OUT_DIV_XBR, 0x3F, 22 ; 45 MHz ultra-cool XBAR when all monitors OFF
+    jmp .unlk_both
+.do_from_turbo:
     mov edx, [r12 + NV_PTHERM_TEMP]
     and edx, 0x1FF
     cmp edx, GF108_THERM_LIMIT
-    jb .unlk_resched
+    jb .turbo_idle_ok
+    mov dword [rbx + FDEV_PM_THROTTLED], 1
     inc dword [rbx + FDEV_THROTTLE_CNT]
     call pm_set_balanced_nl
-.unlk_resched:
+    jmp .unlk_both
+.turbo_idle_ok:
+    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_BAL_S
+    jb .unlk_both
+    call pm_set_balanced_nl
+    jmp .unlk_both
+.do_from_bal:
+    cmp dword [rbx + FDEV_PM_IDLE_SEC], GF108_IDLE_DEEP_S
+    jb .unlk_both
+    call pm_set_deep_idle_nl
+.unlk_both:
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_unlock
+.unlk_pf:
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_unlock
+    jmp .resched
+.active:
+    ; Active compute/DMA: NEVER touch PLL/Vcore asynchronously!
+    ; Synchronous 75/68C hysteresis runs under PFIFO_LOCK+drain in fermi_pm_boost_turbo_locked.
+    mov [rbx + FDEV_PM_LAST_SEQ], r13
+    mov dword [rbx + FDEV_PM_IDLE_SEC], 0
 .resched:
     cmp dword [rbx + FDEV_PM_ACTIVE], 0
     je .done
@@ -157,6 +140,7 @@ kfunc fermi_pm_idle_start
     mov rax, [rbx + FDEV_FENCE_SEQ]
     mov [rbx + FDEV_PM_LAST_SEQ], rax
     mov dword [rbx + FDEV_PM_IDLE_SEC], 0
+    mov dword [rbx + FDEV_PM_THROTTLED], 0
     mov rax, K_WORK_DATA_INIT_VAL
     mov [rbx + FDEV_PM_WORK + OFF_DW_WORK_DATA], rax
     lea rax, [rbx + FDEV_PM_WORK + OFF_DW_WORK_ENT]

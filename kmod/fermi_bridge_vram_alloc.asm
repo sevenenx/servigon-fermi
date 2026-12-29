@@ -31,7 +31,7 @@ klfunc vram_find_free_va_nl
     test r12, r12
     jz .fail
     mov r8, FERMI_VRAM_HEAP_VA
-    mov r9, FERMI_VRAM_HEAP_VA + FERMI_VRAM_HEAP_SIZE
+    mov r9, FERMI_VRAM_LIN_END  ; 0x44000000 (240M BAR1 + 192M Upper mapped linear DDR3)
 .restart:
     lea rax, [r14 - 1]
     add r8, rax
@@ -42,6 +42,13 @@ klfunc vram_find_free_va_nl
     jb .fail
     cmp r10, r9
     ja .fail
+    cmp r8, FERMI_VRAM_GAP_END  ; skip unmapped 16 MiB hole [0x37000000..0x38000000)!
+    jae .gap_ok
+    cmp r10, FERMI_VRAM_GAP_START
+    jbe .gap_ok
+    mov r8, FERMI_VRAM_GAP_END
+    jmp .restart
+.gap_ok:
     xor ecx, ecx
 .scan:
     cmp ecx, FERMI_VRAM_SLOTS_MAX

@@ -32,7 +32,7 @@ extrn finish_wait
 extrn schedule_timeout
 extrn __udelay
 extrn fermi_bridge_irq_set
-extrn fermi_pm_boost_turbo
+extrn fermi_pm_boost_turbo_locked
 
 section '.text' executable align 16
 
@@ -112,7 +112,7 @@ kfunc fermi_fence_wait_seq
     mov [rsp + 48], rax
     lea rdi, [rbx + FDEV_IRQ_WQ]
     lea rsi, [rsp]
-    mov edx, K_TASK_INT
+    mov edx, K_TASK_UNINT       ; uninterruptible <=2s HW fence wait (never unpin live DMA!)
     call PLT.prepare_to_wait_event
     mov r15, rax
     mov r8, [rsp + 56]

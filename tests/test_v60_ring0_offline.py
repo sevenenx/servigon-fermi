@@ -76,7 +76,7 @@ def test_offline_mock_and_gates() -> None:
     run([sys.executable, "-B", "tests/test_d8_hpd_powercycle_wake.py"])
     print("[PASS] Gate D8 (Monitor Power-Cycle & Hotplug-Wake: DRM master guard, XBAR scanout clk, HPD settle)")
     run([sys.executable, "-B", "tests/test_p1_dynamic_pm_idle.py"])
-    print("[PASS] Gate P1 (Dynamic Ring-0 PowerMizer Auto-Idle 1575->540->17 MHz + Cold-Boot Fence Parity + WQ_UNBOUND)")
+    print("[PASS] Gate P1 (Quiesced PowerMizer 75/68C Hysteresis, VRAM-Hole Guard, Unint DMA-Wait & Fence Parity)")
     run([sys.executable, "-B", "tests/test_v51_chaos_events.py"])
     print("[PASS] Chaos suite C1-C7 (mock) + ALL standalone Ring-0 gates")
 

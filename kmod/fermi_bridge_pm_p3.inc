@@ -1,9 +1,10 @@
 ; =============================================================================
-; fermi_bridge_pm_p3.inc - Ring-0 PowerMizer Exec & IOCTL Entry (v6.0)
+; fermi_bridge_pm_p3.inc - Ring-0 PowerMizer Exec, Scanout Clk & IOCTL (v6.0.3)
 ; =============================================================================
 
 ; void fermi_pm_ensure_scanout_clk(struct fermi_dev *fdev)
 ; Raises XBAR divider back to <= 2 (270 MHz) before DP scanout wakes from 45 MHz idle.
+; Strict lock order: PFIFO_LOCK(1) -> PM_LOCK(2) (called before DISP_LOCK(3)!).
 kfunc fermi_pm_ensure_scanout_clk
     push rbx
     push r12
@@ -13,6 +14,9 @@ kfunc fermi_pm_ensure_scanout_clk
     mov r12, [rbx + FDEV_BAR0]
     test r12, r12
     jz .done
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_lock
+    call pm_drain_pfifo_nl
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_lock
     mov dword [rbx + FDEV_PM_IDLE_SEC], 0 ; prevent XBAR re-drop before EVO sets SOR_PWR=1
@@ -20,13 +24,11 @@ kfunc fermi_pm_ensure_scanout_clk
     and eax, 0x3F
     cmp eax, 2
     jbe .unlk
-    mov r8, r12
-    mov esi, NV_CLK_OUT_DIV_XBR
-    mov edx, 0x3F
-    mov ecx, 2
-    call pm_mask32
+    pm_rmw32 r12, NV_CLK_OUT_DIV_XBR, 0x3F, 2
 .unlk:
     lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_unlock
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_unlock
 .done:
     pop r12
@@ -49,23 +51,29 @@ kfunc fermi_pm_exec
     ja .einval
     test eax, eax
     jz .fill
-    cmp eax, 1
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_lock
+    cmp dword [r12 + UPM_CMD], 1
     jne .not_turbo
     mov rdi, rbx
-    call fermi_pm_boost_turbo
-    jmp .fill
+    call fermi_pm_boost_turbo_locked
+    jmp .unlk_pf
 .not_turbo:
+    call pm_drain_pfifo_nl
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_lock
     cmp dword [r12 + UPM_CMD], 2
     jne .deep
     mov dword [rbx + FDEV_PM_IDLE_SEC], 0
     call pm_set_balanced_nl
-    jmp .unlk
+    jmp .unlk_pm
 .deep:
     call pm_set_deep_idle_nl
-.unlk:
+.unlk_pm:
     lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_unlock
+.unlk_pf:
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_unlock
 .fill:
     mov eax, [rbx + FDEV_PM_MHZ]

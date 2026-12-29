@@ -23,7 +23,7 @@ extrn mutex_lock
 extrn mutex_unlock
 extrn _copy_from_user
 extrn _copy_to_user
-extrn fermi_pm_boost_turbo
+extrn fermi_pm_boost_turbo_locked
 extrn fermi_pfifo_run_m2mf
 
 section '.text' executable align 16
@@ -110,6 +110,16 @@ kfunc fermi_userptr_exec
     jb .einval
     cmp rdx, 0x60000000
     ja .einval
+    cmp rcx, FERMI_VRAM_GAP_END ; reject unmapped [0x37000000..0x38000000) hole!
+    jae .g1_ok
+    cmp rdx, FERMI_VRAM_GAP_START
+    ja .einval
+.g1_ok:
+    cmp rcx, FERMI_VRAM_TILED_VA ; reject unmapped [0x44000000..0x48000000) hole!
+    jae .g2_ok
+    cmp rdx, FERMI_VRAM_LIN_END
+    ja .einval
+.g2_ok:
     mov edx, [r12 + UUPTR_DIR]
     cmp edx, 1
     ja .einval
@@ -123,8 +133,6 @@ kfunc fermi_userptr_exec
     cmovnz eax, ecx
     mov [rsp + 24], eax
     mov qword [r12 + UUPTR_GPU_NS], 0
-    mov rdi, rbx
-    call PLT.fermi_pm_boost_turbo
 .chunk_lp:
     mov rax, [rsp + 0]
     test rax, rax
@@ -145,6 +153,8 @@ kfunc fermi_userptr_exec
     shr r15, 12
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
+    mov rdi, rbx
+    call PLT.fermi_pm_boost_turbo_locked
     mov rdi, r13
     and rdi, -4096
     mov esi, r15d

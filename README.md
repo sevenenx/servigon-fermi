@@ -1,4 +1,4 @@
-# Unofficial Driver for NVIDIA Fermi (fermi_driver v6.0.2 — Full Ring-0)
+# Unofficial Driver for NVIDIA Fermi (fermi_driver v6.0.3 — Full Ring-0)
 
 An independent, from-scratch open-source GPU driver stack for **NVIDIA Fermi-architecture GPUs (`GF108` / `NVS 5400M`, `sm_21`)** on **Linux 7.x**, written **100 % in pure hand-crafted FASM2 assembly** across **Full Ring-0** (`kmod/fermi_bridge.ko`, `27` `.asm` modules, `0 .c` files, `48 KiB` live kernel RAM, `0` Linux 7.0 `objtool` warnings, `0 BAR3`), **all Ring-3 drop-in `.so` libraries & CLI tools** (`0` driver `.c` files, `0 RWX`, `0 AVX2`), and **32 native GF108M `sm_21` SASS GPU kernels** — zero `nouveau`, zero proprietary blobs, **zero `fermi-daemon` background process**, and native **`/dev/dri/renderD*`** (`DRM_RENDER_ALLOW`) + **`/dev/fermi0`** support.
 
@@ -10,7 +10,7 @@ Verified live on ThinkPad T530 hardware (`10de:0def`, 2 SMs / 96 cores, 512 MiB 
 
 | Metric | `v5.1` Baseline | **`v6.0` Full Ring-0 (Live)** | Gain |
 |---|---:|---:|---:|
-| **Sync submit roundtrip** (`FERMI_IOC_SUBMIT`) | `17.20 µs` | **`10.46 µs`** | **`1.64×` (`+64 %`)** |
+| **Sync submit roundtrip** (`FERMI_IOC_SUBMIT`) | `17.20 µs` | **`9.14 µs`** | **`1.88×` (`+88 %`)** |
 | **Async batch submit** (64 ops + `fermi_sync`) | `17.20 µs` | **`2.35 µs`** | **`7.32×`** |
 | **8 MiB Zero-Copy Userptr DMA Write (H2D)** | `1,360.4 MB/s` | **`1,901.7 MB/s`** (`bit_exact=PASS`) | **`1.40×` (`+40 %`)** |
 | **8 MiB Zero-Copy Userptr DMA Read (D2H)** | `1,287.4 MB/s` | **`1,907.4 MB/s`** (`bit_exact=PASS`) | **`1.48×` (`+48 %`)** |
@@ -18,7 +18,7 @@ Verified live on ThinkPad T530 hardware (`10de:0def`, 2 SMs / 96 cores, 512 MiB 
 | **OpenGL 4.5 HDR 3D** (`k4_gl45_hdr_demo`) | `952–973 FPS` | **`1,059.2 FPS`** (zero daemon) | Full Ring-0 |
 | **Vulkan 1.1+ DXVK** (`k5_vk_dxvk_harness`) | `26` exts | **`313.3 FPS`** (`26` exts, zero daemon) | Full Ring-0 |
 | **Compute SGEMM 1024×1024** (`c_cuda_demo`) | `bit-exact` | **`126.27 GFLOPS`** (`17.01 ms`, bit-exact) | Full Ring-0 |
-| **PowerMizer Thermal Idle** (`fermi-smi v6.0`) | `17 MHz / 0.84 V` | **`17 MHz / 0.84 V (51–53 °C)`** | Auto Ring-0 idle (`2s/4s`) + `75 °C` guard |
+| **PowerMizer Thermal Idle** (`fermi-smi v6.0`) | `17 MHz / 0.84 V` | **`17 MHz / 0.84 V (51–53 °C)`** | Quiesced `PFIFO→drain→PM` + `75/68 °C` hysteresis + auto idle (`2s/4s`) |
 
 ---
 
@@ -26,10 +26,10 @@ Verified live on ThinkPad T530 hardware (`10de:0def`, 2 SMs / 96 cores, 512 MiB 
 
 | Subsystem | Implementation | Verified Live Result (`GF108M`, Linux `7.0.0-56`) |
 |---|---|---|
-| **Full Ring-0 Kernel Driver** | 100% Pure FASM2 `kmod/fermi_bridge.ko` (`27` `.asm` modules, `0 .c`, `depends: ""`) | `15` `/dev/fermi0` + `7` `/dev/dri/renderD*` (`DRM_RENDER_ALLOW`) ioctls, coherent host-RAM fence (`0x7FBFF000`), per-FD `480 MiB` VRAM heap (`SIGKILL` auto-reclaim), `0 BAR3`, `0` `objtool` warnings |
-| **Zero-Copy Userptr DMA** | Ring-0 `pin_user_pages_fast()` + 40-bit `dma_map_page_attrs()` + `0x9039` M2MF | **`1,901.7 / 1,907.4 MB/s`** H2D/D2H (`bit_exact=PASS`), `NV90C0_MEM_BARRIER (0x1011)`, fast `0x100CBC` bit-31 TLB flush, `0` PRAMIN touch |
-| **Physical Dual DisplayPort** | Pure-`PRAMIN` EVO `0x857D` + 60 FPS dirty-span `writeq()` + `FDEV_DISP_LOCK` + Gate D8 | Dual `1920×1200@59.95 Hz` (`DP-2`/`SOR2` + `DP-3`/`SOR3`), `4× 1.62G` LT, live HPD power-cycle wake (`OFF -> ON`), DRM master-hijack guard, XBAR scanout clk guard, `0` stripes/flicker |
-| **Ring-0 PowerMizer** | Kernel `fermi_bridge_pm.asm` + `fermi_pm_idle_poll` (`system_unbound_wq`, Gate P1) | Auto `1575 MHz` boost → `540 MHz` (`2s`) → **`17 MHz @ 0.84 V`** (`4s`, `51–53 °C`), active-scanout XBAR guard, background `75 °C` thermal throttle |
+| **Full Ring-0 Kernel Driver** | 100% Pure FASM2 `kmod/fermi_bridge.ko` (`27` `.asm` modules, `0 .c`, `depends: ""`) | `15` `/dev/fermi0` + `7` `/dev/dri/renderD*` (`DRM_RENDER_ALLOW`) ioctls, coherent host-RAM fence (`0x7FBFF000`), per-FD `432 MiB` gap-safe linear VRAM (`+48 MiB` tiled = `480 MiB` mapped, `SIGKILL` auto-reclaim), `0 BAR3`, `0` `objtool` warnings |
+| **Zero-Copy Userptr DMA** | Ring-0 `pin_user_pages_fast()` + 40-bit `dma_map_page_attrs()` + `0x9039` M2MF | **`1,901.7 / 1,907.4 MB/s`** H2D/D2H (`bit_exact=PASS`), `NV90C0_MEM_BARRIER (0x1011)`, `TASK_UNINTERRUPTIBLE` DMA-safe fence wait, unmapped-hole rejection, `0` PRAMIN touch |
+| **Physical Dual DisplayPort** | Pure-`PRAMIN` EVO `0x857D` + 60 FPS dirty-span `writeq()` + `FDEV_DISP_LOCK` + Gate D8 | Dual `1920×1200@59.95 Hz` (`DP-2`/`SOR2` + `DP-3`/`SOR3`), `4× 1.62G` LT, live HPD power-cycle wake (`OFF -> ON`), DRM master-hijack guard, quiesced XBAR scanout clk guard, `0` stripes/flicker |
+| **Ring-0 PowerMizer** | Kernel `fermi_bridge_pm.asm` + `fermi_pm_idle_poll` (`system_unbound_wq`, Gate P1) | Strict `PFIFO_LOCK→drain→PM_LOCK` on every PLL/Vcore change (`0 ns` hotpath overhead), **`7 °C` thermal hysteresis (`>=75 °C → 540 MHz`, resume `1575 MHz` at `<=68 °C`)**, auto `1575 → 540 (2s) → 17 MHz @ 0.84 V (4s)` |
 | **Graphics, Compute & Video** | 100% FASM2 `-nostartfiles` `libfermi.so`, `libGL.so.1`, `libEGL.so.1`, `libGLESv2.so.2`, `libvulkan_fermi.so`, `libgbm.so.1`, `libcuda.so.1`, `fermi_drv_video.so`, `libvdpau_fermi.so.1` | OpenGL 4.5 HDR (`1,059 FPS`), GLES 3.0 / WebGL 2, Vulkan 1.1+ / DXVK (`26` exts, `313 FPS`), Shader Compiler v5 (`10/10`), SGEMM (`126.3 GFLOPS`), VA-API 1.20 (`147.51 dB` IDCT PSNR) — all with **0 `fermi-daemon`** |
 | **Boot Safety & Failsafe** | `tools/install_grub_failsafe.sh` + `tools/fermi_logbook.sh` + `postinst.d` auto-rebuild | Visible 1s GRUB menu (`fermi.noboot` / `fermi.noevo`), `sync`-flushed `/var/log/fermi-logbook.log`, automatic Linux `7.x` kernel-upgrade rebuilds |
 

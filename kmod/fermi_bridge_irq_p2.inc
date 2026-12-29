@@ -15,7 +15,7 @@
     mov byte [r8 + NV_XVE_MSI_REARM], 0xFF
 .wake_done:
     lea rdi, [rbx + FDEV_IRQ_WQ]
-    mov esi, K_TASK_INT
+    mov esi, (K_TASK_INT or K_TASK_UNINT) ; TASK_NORMAL: wakes both IRQ & DMA fence waiters!
     xor edx, edx
     xor ecx, ecx
     call PLT.__wake_up

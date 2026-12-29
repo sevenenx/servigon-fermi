@@ -83,7 +83,7 @@ FDEV_GTT_LOCK     = ((FDEV_IRQ_WQ + SZ_WAIT_QUEUE_HEAD + 7) and (not 7))
 FDEV_GTT_USED     = ((FDEV_GTT_LOCK + SZ_MUTEX + 7) and (not 7))
 FDEV_ACT_BUFS     = FDEV_GTT_USED + 8
 FDEV_KMS_ACTIVE   = FDEV_ACT_BUFS + 4
-FDEV_KMS          = FDEV_KMS_ACTIVE + 8
+FDEV_KMS          = ((FDEV_KMS_ACTIVE + 7) and (not 7))
 ; --- v6.0 Full Ring-0 fields ---
 FDEV_BAR1         = FDEV_KMS + 8
 FDEV_PFIFO_LOCK   = FDEV_BAR1 + 8
@@ -112,7 +112,8 @@ FDEV_PM_WORK      = ((FDEV_FENCE_DMA + 15) and (not 7))
 FDEV_PM_LAST_SEQ  = ((FDEV_PM_WORK + SZ_DELAYED_WORK + 7) and (not 7))
 FDEV_PM_IDLE_SEC  = FDEV_PM_LAST_SEQ + 8
 FDEV_PM_ACTIVE    = FDEV_PM_IDLE_SEC + 4
-SZ_FERMI_DEV      = ((FDEV_PM_ACTIVE + 11) and (not 7))
+FDEV_PM_THROTTLED = FDEV_PM_ACTIVE + 4
+SZ_FERMI_DEV      = ((FDEV_PM_THROTTLED + 11) and (not 7))
 
 ; --- struct fermi_head_ctx ---
 HEAD_CRTC         = 0

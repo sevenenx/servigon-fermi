@@ -2,6 +2,14 @@
 ; fermi_bridge_pfifo_p2.inc - Doorbell Ring, Watchdog & Ring-0 M2MF DMA (v6.0)
 ; =============================================================================
 
+; static u32 pfifo_sync_ib_put_cold(rdi=fdev) - one-time boot/reset HW IB_PUT read
+klfunc pfifo_sync_ib_put_cold
+    mov rax, [rdi + FDEV_BAR1]
+    mov eax, [rax + NV_USERD_IB_PUT]
+    and eax, 511
+    kret
+kendfunc pfifo_sync_ib_put_cold
+
 ; static void pfifo_ring_nl(rbx=fdev, esi=dwords, edx=pb_va_low)
 ; Caches FDEV_IB_PUT in L1 RAM after one-time HW sync (0 PCIe reads per submit!)
 klfunc pfifo_ring_nl
@@ -15,9 +23,7 @@ klfunc pfifo_ring_nl
     or rax, rdx
     mov ecx, [rbx + FDEV_IB_PUT]
     cmp ecx, 512
-    jb .put_ok
-    mov ecx, [r8 + NV_USERD_IB_PUT] ; sync HW IB_PUT once after boot/reset!
-    and ecx, 511
+    jae .sync_put
 .put_ok:
     mov [r8 + FD_BAR1_GP_OFF + rcx*8], rax
     sfence
@@ -27,6 +33,16 @@ klfunc pfifo_ring_nl
     mov [r8 + NV_USERD_IB_PUT], ecx
     sfence
     kret
+.sync_put:
+    push rax
+    sub rsp, 8
+    mov rdi, rbx
+    call pfifo_sync_ib_put_cold
+    mov ecx, eax
+    mov r8, [rbx + FDEV_BAR1]
+    add rsp, 8
+    pop rax
+    jmp .put_ok
 kendfunc pfifo_ring_nl
 
 ; static void pfifo_recover_nl(rbx=fdev) - Ring-0 watchdog soft-reset

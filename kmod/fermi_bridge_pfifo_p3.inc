@@ -23,13 +23,13 @@ kfunc fermi_submit_exec
     jz .einval
     cmp r13d, FERMI_PB_MAX_DWORDS
     ja .einval
-    test dword [r12 + USUB_FLAGS], 2
-    jnz .lock_sub
-    mov rdi, rbx
-    call PLT.fermi_pm_boost_turbo
-.lock_sub:
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
+    test dword [r12 + USUB_FLAGS], 2
+    jnz .skip_boost
+    mov rdi, rbx
+    call PLT.fermi_pm_boost_turbo_locked
+.skip_boost:
     ; Backpressure guard: never overwrite an in-flight slot in the 8-slot 3D_PB ring!
     mov rax, [rbx + FDEV_FENCE_SEQ]
     sub rax, [rbx + FDEV_COMP_SEQ]
