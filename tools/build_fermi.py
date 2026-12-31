@@ -49,6 +49,7 @@ SASS_BINS = [
     ('layernorm_sm21.bin', 'layernorm_sm21.asm'),
     ('gelu_sm21.bin', 'gelu_sm21.asm'),
     ('sgemm_rect_sm21.bin', 'sgemm_rect_sm21.asm'),
+    ('sgemm_rect4x4_sm21.bin', 'sgemm_rect4x4_sm21.asm'),
     ('vp_color3d_sm21.bin', 'vp_color3d_sm21.asm'),
     ('vp_mvp3d_sm21.bin', 'vp_mvp3d_sm21.asm'),
     ('vp_pbr3d_sm21.bin', 'vp_pbr3d_sm21.asm'),

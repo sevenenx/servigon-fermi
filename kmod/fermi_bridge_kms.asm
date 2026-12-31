@@ -15,6 +15,8 @@ extrn hrtimer_try_to_cancel
 extrn drm_atomic_helper_check_plane_state
 extrn drm_crtc_vblank_on
 extrn drm_crtc_vblank_off
+extrn drm_crtc_vblank_get
+extrn drm_crtc_arm_vblank_event
 extrn drm_crtc_send_vblank_event
 extrn _raw_spin_lock_irqsave
 extrn _raw_spin_unlock_irqrestore
@@ -26,11 +28,29 @@ extrn fermi_pm_ensure_scanout_clk
 section '.text' executable align 16
 
 ; enum hrtimer_restart fermi_vbl_tick(struct hrtimer *t)
+; Dual-mode: pure 16.67ms SW timer when HW_VBL_MODE==0; 35ms safety watchdog when
+; HW_VBL_MODE==1 (0 duplicate vblanks while HW IRQ ticks; rescues DRM if HW stops!)
 kfunc fermi_vbl_tick
     push rbx
     mov rbx, rdi                ; t
     cmp dword [rbx + (HEAD_VBL_ON - HEAD_VBL_TIMER)], 0
     je .norestart
+    cmp byte [rbx + (HEAD_HW_VBL_MODE - HEAD_VBL_TIMER)], 0
+    je .sw_fire
+    xor eax, eax
+    xchg al, [rbx + (HEAD_HW_VBL_SEEN - HEAD_VBL_TIMER)]
+    test al, al
+    jz .sw_fire                 ; HW VBlank missed >=35ms -> watchdog fires DRM vblank!
+    mov rdi, rbx
+    call PLT.hrtimer_cb_get_time
+    mov rdi, rbx
+    mov rsi, rax
+    mov edx, FERMI_VBLANK_WD_NS
+    call PLT.hrtimer_forward
+    mov eax, K_HRTIMER_RESTART
+    pop rbx
+    kret
+.sw_fire:
     lea rdi, [rbx - HEAD_VBL_TIMER + HEAD_CRTC]
     call PLT.drm_crtc_handle_vblank
     mov rdi, rbx
@@ -130,9 +150,9 @@ kfunc fermi_crtc_enable
     jmp .find_conn
 .chk_tgt:
     test r14, r14
-    jz .vbl_on
+    jz .no_ms
     cmp dword [r14 + CONN_PORT + DP_SINK_TYPE], FERMI_SINK_NONE
-    je .vbl_on
+    je .no_ms
     movzx eax, word [r12 + OFF_DM_HDISP]
     mov [rsp + EM_HACTIVE], eax
     movzx ecx, word [r12 + OFF_DM_VDISP]
@@ -172,15 +192,5 @@ kfunc fermi_crtc_enable
     test eax, K_DRM_FLAG_NVSYNC
     setnz dl
     mov [rsp + EM_NVSYNC], dl
-    xor eax, eax
-    test r10d, r10d
-    jz .set_bu
-    mov eax, r9d
-    sub eax, ecx
-    sub eax, 2
-    imul rax, r8
-    imul rax, 1000
-    xor edx, edx
-    div r10
 
 include 'fermi_bridge_kms_p2.inc'

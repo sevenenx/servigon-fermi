@@ -135,10 +135,28 @@ ln -sf "$DIST/fermi-smi" "$BIN_DIR/fermi-smi"
 ln -sf "$DIST/fermi-viewer" "$BIN_DIR/fermi-viewer"
 ln -sf "$DIST/fermi-display" "$BIN_DIR/fermi-display"
 
+# 4. Version-neutral consumer symlink + pkg-config (Enhancement #4)
+SHARE_DIR="$HOME/.local/share/servigon-fermi"
+PC_DIR="$HOME/.local/lib/pkgconfig"
+mkdir -p "$SHARE_DIR" "$PC_DIR"
+ln -sfn "$DRV_ROOT" "$SHARE_DIR/current"
+cat > "$PC_DIR/servigon-fermi.pc" <<EOF
+prefix=$SHARE_DIR/current
+libdir=\${prefix}/dist
+includedir=\${prefix}/include
+Name: servigon-fermi
+Description: Unofficial Driver for NVIDIA Fermi GF108M (Full Ring-0 Pure FASM2)
+Version: 6.1.0
+Libs: -L\${libdir} -Wl,-rpath,\${libdir} -lfermi
+Cflags: -I\${includedir}
+EOF
+
 echo "[fermi-dropin] Installed (0 sudo):"
 echo "  - $BIN_DIR/fermi-run"
 echo "  - $BIN_DIR/fermi-smi -> $DIST/fermi-smi"
 echo "  - $BIN_DIR/fermi-viewer -> $DIST/fermi-viewer"
 echo "  - $BIN_DIR/fermi-display -> $DIST/fermi-display"
+echo "  - $SHARE_DIR/current -> $DRV_ROOT"
+echo "  - $PC_DIR/servigon-fermi.pc"
 echo "  - $ICD_DIR/fermi_icd.json"
 echo "  - $UNIT_FILE"

@@ -16,6 +16,10 @@ extrn fermi_kms_resume
 extrn fermi_kms_fini
 extrn fermi_r0_res_init
 extrn fermi_r0_res_fini
+extrn fermi_pm_runtime_suspend
+extrn fermi_pm_runtime_resume
+extrn fermi_rpm_probe_init
+extrn fermi_rpm_remove_fini
 extrn __kmalloc_noprof
 extrn kfree
 extrn mutex_init_generic
@@ -68,7 +72,7 @@ klobj str_kms_skip
     db 'fermi_bridge: DRM/KMS init skipped (pure /dev/fermi0 mode)', 10, 0
 kendobj str_kms_skip
 klobj str_ready
-    db 'fermi_bridge v6.0 ready (/dev/fermi0 + /dev/dri/renderD*, 100%% FASM2, KMS=%d, EVO=%d, MSI=%d irq=%d, RING0-FULL, 40b DMA)', 10, 0
+    db 'fermi_bridge v6.1 ready (/dev/fermi0 + /dev/dri/renderD*, 100%% FASM2, KMS=%d, EVO=%d, MSI=%d irq=%d, HW-VBL, DB-EVO, RPM, 40b DMA)', 10, 0
 kendobj str_ready
 
 align 8
@@ -76,6 +80,8 @@ klobj fermi_pm_ops
     sfield fermi_pm_ops, OFF_PM_RESUME,  dq fermi_pm_resume
     sfield fermi_pm_ops, OFF_PM_THAW,    dq fermi_pm_resume
     sfield fermi_pm_ops, OFF_PM_RESTORE, dq fermi_pm_resume
+    sfield fermi_pm_ops, OFF_PM_RSUSP,   dq fermi_pm_runtime_suspend
+    sfield fermi_pm_ops, OFF_PM_RRES,    dq fermi_pm_runtime_resume
     send   fermi_pm_ops, SZ_DEV_PM_OPS
 kendobj fermi_pm_ops
 

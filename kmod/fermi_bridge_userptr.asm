@@ -1,8 +1,7 @@
 ; =============================================================================
 ; fermi_bridge_userptr.asm - Pure FASM2 Ring-0 Zero-Copy Userptr 0x9039 DMA
-; Pins user pages directly via pin_user_pages_fast(), maps 40-bit PCIe DMA,
-; programs transient GTT SPT in BAR1 WC (0 PRAMIN/0x1700 touch!), fires HW
-; 0x9039 M2MF DMA at 2.05+ GB/s, and guarantees unmap+unpin on EVERY path!
+; Pins user pages via pin_user_pages_fast(), maps 40-bit DMA, programs transient
+; BAR1 GTT SPT (0 PRAMIN), fires 0x9039 DMA, guarantees unmap+unpin on ALL paths!
 ; =============================================================================
 format ELF64
 include 'kmod_offsets.inc'
@@ -25,6 +24,7 @@ extrn _copy_from_user
 extrn _copy_to_user
 extrn fermi_pm_boost_turbo_locked
 extrn fermi_pfifo_run_m2mf
+extrn fermi_compute_claim_nl
 
 section '.text' executable align 16
 
@@ -55,8 +55,8 @@ kfunc fermi_mmu_tlb_flush_ch0
     kret
 kendfunc fermi_mmu_tlb_flush_ch0
 
-; static void uptr_write_gtt_ptes(r8=bar1, r9=bar0, rdx=dmas, ecx=n_pages)
-klfunc uptr_write_gtt_ptes
+; void fermi_uptr_write_gtt_ptes(r8=bar1, r9=bar0, rdx=dmas, ecx=n_pages)
+kfunc fermi_uptr_write_gtt_ptes
     lea r10, [r8 + FERMI_UPTR_GTT_SPT_OFF]
     xor eax, eax
     mov r11, GF100_PTE_SYS_VOL
@@ -79,7 +79,7 @@ klfunc uptr_write_gtt_ptes
     mov rdi, r9
     call fermi_mmu_tlb_flush_ch0
     kret
-kendfunc uptr_write_gtt_ptes
+kendfunc fermi_uptr_write_gtt_ptes
 
 ; int fermi_userptr_exec(rdi=kreq, rdx=ctx)
 kfunc fermi_userptr_exec
@@ -88,8 +88,9 @@ kfunc fermi_userptr_exec
     push r13
     push r14
     push r15
-    sub rsp, 56
+    sub rsp, 64                 ; [56]=ctx
     mov r12, rdi
+    mov [rsp + 56], rdx
     mov rbx, [rdx + FCTX_FDEV]
     test rbx, rbx
     jz .enodev
@@ -104,25 +105,35 @@ kfunc fermi_userptr_exec
     jb .einval
     cmp rax, FERMI_BRIDGE_MAX_ALLOC
     ja .einval
+    mov edx, [r12 + UUPTR_DIR]
+    cmp edx, 1
+    ja .einval
     mov rcx, [r12 + UUPTR_VRAM_VA]
-    lea rdx, [rcx + rax]
-    cmp rdx, rcx
+    lea r8, [rcx + rax]
+    cmp r8, rcx
     jb .einval
-    cmp rdx, 0x60000000
+    cmp rcx, FERMI_VRAM_HEAP_VA ; < 0x28000000: ONLY H2D into FD_VA_CODE [0x20100000..0x20140000]!
+    jae .va_heap
+    test edx, edx
+    jnz .einval
+    cmp rcx, FERMI_VA_CODE_START
+    jb .einval
+    cmp r8, FERMI_VA_CODE_END
+    ja .einval
+    jmp .g2_ok
+.va_heap:
+    cmp r8, 0x51000000          ; reject Ring-0 display FB VA [0x58000000..] & >0x51000000!
     ja .einval
     cmp rcx, FERMI_VRAM_GAP_END ; reject unmapped [0x37000000..0x38000000) hole!
     jae .g1_ok
-    cmp rdx, FERMI_VRAM_GAP_START
+    cmp r8, FERMI_VRAM_GAP_START
     ja .einval
 .g1_ok:
     cmp rcx, FERMI_VRAM_TILED_VA ; reject unmapped [0x44000000..0x48000000) hole!
     jae .g2_ok
-    cmp rdx, FERMI_VRAM_LIN_END
+    cmp r8, FERMI_VRAM_LIN_END
     ja .einval
 .g2_ok:
-    mov edx, [r12 + UUPTR_DIR]
-    cmp edx, 1
-    ja .einval
     mov [rsp + 0], rax
     mov rax, [r12 + UUPTR_PTR]
     mov [rsp + 8], rax
@@ -146,7 +157,7 @@ kfunc fermi_userptr_exec
     cmova rax, rcx
     cmp rax, 65536
     jbe .sz_ok
-    and rax, -4096              ; keep >64 KiB chunks 4 KiB-multiple for 2D 0x9039 M2MF lines!
+    and rax, -4096
 .sz_ok:
     mov [rsp + 48], rax
     lea r15, [r14 + rax + 4095]
@@ -154,45 +165,11 @@ kfunc fermi_userptr_exec
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
     mov rdi, rbx
-    call PLT.fermi_pm_boost_turbo_locked
-    mov rdi, r13
-    and rdi, -4096
-    mov esi, r15d
-    xor edx, edx
-    cmp dword [r12 + UUPTR_DIR], 0
-    je .do_pin
-    mov edx, K_FOLL_WRITE
-.do_pin:
-    mov rcx, [rbx + FDEV_UPTR_PAGES]
-    call PLT.pin_user_pages_fast
+    mov rsi, [rsp + 56]
+    call PLT.fermi_compute_claim_nl
     test eax, eax
-    jle .pin_err
-    mov [rsp + 32], eax
-    cmp eax, r15d
-    jne .pin_short
-    mov dword [rsp + 40], 0
-.map_lp:
-    mov r13d, [rsp + 40]
-    cmp r13d, r15d
-    jae .run_dma
-    mov rdi, [rbx + FDEV_PDEV]
-    add rdi, OFF_PCI_DEV_DEV
-    mov rax, [rbx + FDEV_UPTR_PAGES]
-    mov rsi, [rax + r13*8]
-    xor edx, edx
-    mov ecx, 4096
-    mov r8d, [rsp + 24]
-    xor r9d, r9d
-    call PLT.dma_map_page_attrs
-    cmp rax, K_DMA_ERR_VAL
-    je .map_err
-    mov rcx, rax
-    shr rcx, 40
-    test rcx, rcx
-    jnz .map_err_cur
-    mov rcx, [rbx + FDEV_UPTR_DMAS]
-    mov [rcx + r13*8], rax
-    inc dword [rsp + 40]
-    jmp .map_lp
+    js .claim_err
+    mov rdi, rbx
+    call PLT.fermi_pm_boost_turbo_locked
 include 'fermi_bridge_userptr_p2.inc'
 kmod_noexec_stack

@@ -70,6 +70,21 @@ kfunc fermi_vram_release_ctx
     jz .done
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
+    cmp [rbx + FDEV_COMPUTE_OWNER], r12
+    jne .rel_slots
+    mov rsi, [rbx + FDEV_FENCE_SEQ]
+    cmp rsi, [rbx + FDEV_COMP_SEQ]
+    jbe .clr_owner
+    mov rdi, rbx
+    mov edx, 2000
+    call PLT.fermi_fence_wait_seq
+    test eax, eax
+    jns .clr_owner
+    mov rax, [rbx + FDEV_FENCE_SEQ]
+    mov [rbx + FDEV_COMP_SEQ], rax
+.clr_owner:
+    mov qword [rbx + FDEV_COMPUTE_OWNER], 0
+.rel_slots:
     mov r8, [rbx + FDEV_VRAM_SLOTS]
     test r8, r8
     jz .unlk

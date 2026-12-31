@@ -90,4 +90,77 @@ kfunc fermi_evo_fini
     kret
 kendfunc fermi_evo_fini
 
+; void fermi_evo_flip_nl(rdi=fdev, esi=head, rdx=fb_phys)
+; Caller holds FDEV_DISP_LOCK! Emits 4-dword VBlank-interlocked EVO page flip!
+kfunc fermi_evo_flip_nl
+    push rbx
+    push r12
+    push r13
+    sub rsp, 24                 ; [rsp]=pb[4](16B)
+    mov rbx, rdi
+    cmp dword [rbx + FDEV_EVO_RDY], 0
+    je .done
+    movzx r12d, sil
+    cmp r12d, FERMI_HEADS
+    jae .done
+    mov r13, rdx                ; fb_phys
+    mov r8, [rbx + FDEV_BAR0]
+    mov eax, [rbx + FDEV_EVO_PUT]
+    shl eax, 2
+    mov ecx, 200
+.wait_get:
+    cmp [r8 + 0x640004], eax
+    je .got_get
+    push rax
+    push rcx
+    mov edi, 80
+    mov esi, 150
+    mov edx, K_TASK_UNINT
+    call PLT.usleep_range_state
+    pop rcx
+    pop rax
+    mov r8, [rbx + FDEV_BAR0]
+    dec ecx
+    jnz .wait_get
+.got_get:
+    mov eax, [rbx + FDEV_EVO_PUT]
+    lea ecx, [rax + 6]
+    cmp ecx, 1000
+    jb .wr_pb
+    mov rdi, rbx
+    lea rsi, [rax*4 + FERMI_DISP_VRAM_BASE + FERMI_DISP_PB_OFF]
+    mov edx, 0x20000000
+    call PLT.fermi_vram_wr32
+    mov dword [rbx + FDEV_EVO_PUT], 0
+.wr_pb:
+    mov eax, r12d
+    shl eax, 10
+    add eax, 0x0860 + (1 shl 18) ; NV507D_HEAD_SET_OFFSET
+    mov [rsp + 0], eax
+    mov rax, r13
+    shr rax, 8
+    mov [rsp + 4], eax
+    mov dword [rsp + 8], (1 shl 18) or 0x0080 ; NV507D_UPDATE (VBlank interlocked!)
+    mov dword [rsp + 12], 0
+    mov eax, [rbx + FDEV_EVO_PUT]
+    lea rsi, [rax*4 + FERMI_DISP_VRAM_BASE + FERMI_DISP_PB_OFF]
+    mov rdi, rbx
+    mov rdx, rsp
+    mov ecx, 16
+    call PLT.fermi_vram_copy_in
+    add dword [rbx + FDEV_EVO_PUT], 4
+    mov rdi, rbx
+    call PLT.fermi_vram_flush
+    mov r8, [rbx + FDEV_BAR0]
+    mov eax, [rbx + FDEV_EVO_PUT]
+    shl eax, 2
+    mov [r8 + 0x640000], eax
+.done:
+    add rsp, 24
+    pop r13
+    pop r12
+    pop rbx
+    kret
+kendfunc fermi_evo_flip_nl
+
 kmod_noexec_stack

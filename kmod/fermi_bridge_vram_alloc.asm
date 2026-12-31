@@ -16,12 +16,33 @@ extrn pci_iounmap
 extrn dma_alloc_attrs
 extrn dma_free_attrs
 extrn fermi_mmu_tlb_flush_ch0
+extrn fermi_vram_rd32
+extrn fermi_fence_wait_seq
 extrn fermi_pm_idle_start
 extrn fermi_pm_idle_stop
 extrn _copy_from_user
 extrn _copy_to_user
 
 section '.text' executable align 16
+
+; int fermi_compute_claim_nl(rdi=fdev, rsi=ctx) -> eax (0=owned, -EBUSY=busy)
+; Caller MUST hold FDEV_PFIFO_LOCK! Guarantees exclusive Ch0 CODE/CB0/VRAM ownership.
+kfunc fermi_compute_claim_nl
+    test rsi, rsi
+    jz .einval
+    mov rax, [rdi + FDEV_COMPUTE_OWNER]
+    cmp rax, rsi
+    je .ok
+    test rax, rax
+    jnz .ebusy
+    mov [rdi + FDEV_COMPUTE_OWNER], rsi
+.ok: xor eax, eax
+    kret
+.ebusy: mov eax, -EBUSY
+    kret
+.einval: mov eax, -EINVAL
+    kret
+kendfunc fermi_compute_claim_nl
 
 ; static u64 vram_find_free_va_nl(rbx=fdev, r13=size, r14=align) -> rax=va or 0
 klfunc vram_find_free_va_nl
@@ -69,6 +90,8 @@ klfunc vram_find_free_va_nl
     inc ecx
     jmp .scan
 .ok:
+    cmp r8, FERMI_VRAM_HEAP_VA  ; invariant: allocator never returns below heap base (0x28000000)
+    jb .fail
     mov rax, r8
     jmp .ret
 .fail:
@@ -110,6 +133,11 @@ kfunc fermi_vram_alloc_exec
     ja .einval
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
+    mov rdi, rbx
+    mov rsi, r15
+    call fermi_compute_claim_nl
+    test eax, eax
+    js .unlk_err
     mov rcx, [rbx + FDEV_VRAM_SLOTS]
     test rcx, rcx
     jz .unlk_enodev
@@ -140,20 +168,23 @@ kfunc fermi_vram_alloc_exec
     call PLT.mutex_unlock
     xor eax, eax
     jmp .ret
-.unlk_enodev:
+.unlk_err:
+    mov r13d, eax
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_unlock
-.enodev:
+    mov eax, r13d
+    jmp .ret
+.unlk_enodev:
     mov eax, -ENODEV
+    jmp .unlk_err
+.enodev: mov eax, -ENODEV
     jmp .ret
 .unlk_enomem:
-    lea rdi, [rbx + FDEV_PFIFO_LOCK]
-    call PLT.mutex_unlock
-.enomem:
     mov eax, -ENOMEM
+    jmp .unlk_err
+.enomem: mov eax, -ENOMEM
     jmp .ret
-.einval:
-    mov eax, -EINVAL
+.einval: mov eax, -EINVAL
 .ret:
     pop r15
     pop r14

@@ -1,20 +1,21 @@
-; =============================================================================
 ; fermi_bridge_fence.asm - Ring-0 Fence Wait, GPU Stat & DRM Render Node IOCTLs
-; =============================================================================
 format ELF64
 include 'kmod_offsets.inc'
 include 'kmod_abi.inc'
 include 'fermi_bridge_defs.inc'
-
 extrn __kmalloc_noprof
 extrn kfree
 extrn mutex_init_generic
+extrn mutex_lock
+extrn mutex_unlock
 extrn capable
 extrn _copy_from_user
 extrn _copy_to_user
 extrn fermi_fence_wait_seq
 extrn fermi_pm_read_therm
 extrn fermi_pm_exec
+extrn fermi_pm_release_ctx
+extrn fermi_telem_v1_fill
 extrn fermi_submit_exec
 extrn fermi_userptr_exec
 extrn fermi_vram_alloc_exec
@@ -28,26 +29,38 @@ section '.text' executable align 16
 kfunc fermi_fence_exec
     push rbx
     push r12
+    push r13
+    sub rsp, 8
     mov r12, rdi
     mov rbx, rdx
     test rbx, rbx
     jz .enodev
-    mov rax, [r12 + UFENCE_SEQ]
-    test rax, rax
+    mov r13, [r12 + UFENCE_SEQ]
+    test r13, r13
     jnz .have_seq
-    mov rax, [rbx + FDEV_FENCE_SEQ]
-    test rax, rax
+    mov r13, [rbx + FDEV_FENCE_SEQ]
+    test r13, r13
     jz .done0
 .have_seq:
-    cmp rax, [rbx + FDEV_COMP_SEQ]
+    cmp r13, [rbx + FDEV_COMP_SEQ]
     jbe .done0
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_lock
+    xor eax, eax
+    cmp r13, [rbx + FDEV_COMP_SEQ]
+    jbe .unlk_done
     mov rdi, rbx
-    mov esi, eax
+    mov esi, r13d
     mov edx, [r12 + UFENCE_TMO_MS]
     call PLT.fermi_fence_wait_seq
+.unlk_done:
+    mov r13d, eax
     mov [r12 + UFENCE_STATUS], eax
-    mov rcx, [rbx + FDEV_COMP_SEQ]
-    mov [r12 + UFENCE_COMP_SEQ], rcx
+    mov rdx, [rbx + FDEV_COMP_SEQ]
+    mov [r12 + UFENCE_COMP_SEQ], rdx
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_unlock
+    mov eax, r13d
     jmp .ret
 .done0:
     mov dword [r12 + UFENCE_STATUS], 0
@@ -55,9 +68,9 @@ kfunc fermi_fence_exec
     mov [r12 + UFENCE_COMP_SEQ], rcx
     xor eax, eax
     jmp .ret
-.enodev:
-    mov eax, -ENODEV
-.ret:
+.enodev: mov eax, -ENODEV
+.ret: add rsp, 8
+    pop r13
     pop r12
     pop rbx
     kret
@@ -88,10 +101,8 @@ kfunc fermi_ioctl_fence_wait
     jnz .efault
     movsxd rax, ebx
     jmp .ret
-.efault:
-    mov rax, -EFAULT
-.ret:
-    add rsp, 32
+.efault: mov rax, -EFAULT
+.ret: add rsp, 32
     pop r12
     pop rbx
     kret
@@ -113,8 +124,7 @@ kfunc fermi_gpu_stat_fill
     test eax, eax
     jnz .mhz_ok
     mov eax, 540
-.mhz_ok:
-    mov [r12 + USTAT_MHZ], eax
+.mhz_ok: mov [r12 + USTAT_MHZ], eax
     mov rdi, rbx
     call PLT.fermi_pm_read_therm
     mov [r12 + USTAT_THERM], eax
@@ -130,12 +140,10 @@ kfunc fermi_gpu_stat_fill
     cmp dword [rbx + FDEV_IRQ_ARMED], 0
     jz .c2
     or eax, 2
-.c2:
-    cmp dword [rbx + FDEV_KMS_ACTIVE], 0
+.c2: cmp dword [rbx + FDEV_KMS_ACTIVE], 0
     jz .c3
     or eax, 4
-.c3:
-    or eax, FERMI_CAP_V60_ALL
+.c3: or eax, FERMI_CAP_V60_ALL
     mov [r12 + USTAT_CAPS], eax
     mov eax, [rbx + FDEV_IRQ_NUM]
     mov [r12 + USTAT_IRQ_NUM], eax
@@ -155,23 +163,19 @@ kfunc fermi_gpu_stat_fill
     mov [r12 + USTAT_IRQ_CNT], rax
     xor eax, eax
     jmp .ret
-.enodev:
-    mov eax, -ENODEV
-.ret:
-    pop r12
+.enodev: mov eax, -ENODEV
+.ret: pop r12
     pop rbx
     kret
 kendfunc fermi_gpu_stat_fill
 
 ; long fermi_ioctl_gpu_stat(struct fermi_dev *fdev, void __user *arg)
 kfunc fermi_ioctl_gpu_stat
-    push rbx
     push r12
-    sub rsp, 112
-    mov rbx, rdi
+    sub rsp, 104
+    mov rdx, rdi
     mov r12, rsi
     mov rdi, rsp
-    mov rdx, rbx
     call fermi_gpu_stat_fill
     test eax, eax
     js .err
@@ -183,17 +187,12 @@ kfunc fermi_ioctl_gpu_stat
     jnz .efault
     xor eax, eax
     jmp .ret
-.err:
-    movsxd rax, eax
+.err: movsxd rax, eax
     jmp .ret
-.efault:
-    mov rax, -EFAULT
-.ret:
-    add rsp, 112
+.efault: mov rax, -EFAULT
+.ret: add rsp, 104
     pop r12
-    pop rbx
     kret
 kendfunc fermi_ioctl_gpu_stat
-
 include 'fermi_bridge_drm_ioc.inc'
 kmod_noexec_stack

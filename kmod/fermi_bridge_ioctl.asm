@@ -31,6 +31,8 @@ extrn fermi_ioctl_fence_wait
 extrn fermi_ioctl_vram_alloc
 extrn fermi_ioctl_vram_free
 extrn fermi_ioctl_gpu_stat
+extrn fermi_ioctl_telem_v1
+extrn fermi_pm_release_ctx
 extrn fermi_vram_release_ctx
 extrn fermi_irq_read
 extrn fermi_irq_poll
@@ -87,20 +89,27 @@ klfunc fermi_release
     mov rbx, [rsi + OFF_FILE_PRIV]
     test rbx, rbx
     jz .ok
-    cmp dword [rbx + FCTX_ARMED], 0
-    je .rel_dma
-    mov rdi, [rbx + FCTX_FDEV]
-    xor esi, esi
-    xor edx, edx
-    call PLT.fermi_bridge_irq_set
-.rel_dma:
     mov rax, [rbx + FCTX_FDEV]
     test rax, rax
     jz .rel_v
+    cmp dword [rbx + FCTX_ARMED], 0
+    je .dec_cli
+    cmp dword [rax + FDEV_CLIENTS], 1
+    ja .dec_cli                 ; never disarm MSI while other clients or HW VBlank active!
+    cmp dword [rax + FDEV_VBL_MASK], 0
+    jne .dec_cli
+    mov rdi, rax
+    xor esi, esi
+    xor edx, edx
+    call PLT.fermi_bridge_irq_set
+    mov rax, [rbx + FCTX_FDEV]
+.dec_cli:
     lock dec dword [rax + FDEV_CLIENTS]
 .rel_v:
     mov rdi, rbx
-    call PLT.fermi_vram_release_ctx
+    call PLT.fermi_vram_release_ctx ; drain in-flight fence + release exclusive compute owner first!
+    mov rdi, rbx
+    call PLT.fermi_pm_release_ctx
     mov rdi, rbx
     call PLT.fermi_dma_release_all
     mov rdi, rbx

@@ -7,7 +7,7 @@ Zero live GPU writes! Verifies:
   2. libfermi.so v6.0 exports (fermi_v60_is_ring0, fermi_v60_userptr_dma, fermi_v60_pm_ctl)
      and clean socket-mode compatibility on mock MMIO daemon.
   3. Zero-copy userptr / zero-daemon IPC path hygiene & RAM footprint verification.
-  4. Full offline C1-C7 chaos suite + standalone Ring-0 gate.
+  4. Full offline C1-C7 chaos suite + 22/22 standalone Ring-0 Ring-0 gate.
 """
 import ctypes
 import os
@@ -77,8 +77,10 @@ def test_offline_mock_and_gates() -> None:
     print("[PASS] Gate D8 (Monitor Power-Cycle & Hotplug-Wake: DRM master guard, XBAR scanout clk, HPD settle)")
     run([sys.executable, "-B", "tests/test_p1_dynamic_pm_idle.py"])
     print("[PASS] Gate P1 (Quiesced PowerMizer 75/68C Hysteresis, VRAM-Hole Guard, Unint DMA-Wait & Fence Parity)")
+    run([sys.executable, "-B", "tests/test_v61_features.py"])
+    print("[PASS] Gate V61 (HW VBlank IRQ, Double-Buf EVO + FB DMA, 4x4 TN/Beta SGEMM, Batch, RPM & TELEM_V1)")
     run([sys.executable, "-B", "tests/test_v51_chaos_events.py"])
-    print("[PASS] Chaos suite C1-C7 (mock) + ALL standalone Ring-0 gates")
+    print("[PASS] Chaos suite C1-C7 (mock) + 22/22 standalone Ring-0 + ALL Ring-0 gates")
 
 
 def main() -> int:

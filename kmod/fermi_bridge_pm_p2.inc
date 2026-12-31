@@ -115,14 +115,20 @@ kfunc fermi_pm_boost_turbo_locked
 .slow:
     mov eax, [r12 + NV_PTHERM_TEMP]
     and eax, 0x1FF
-    cmp eax, GF108_THERM_LIMIT
+    mov ecx, [rbx + FDEV_THERM_CAP]
+    test ecx, ecx
+    jnz .cap_ok
+    mov ecx, GF108_THERM_LIMIT
+.cap_ok:
+    cmp eax, ecx
     jb .below_lim
     mov dword [rbx + FDEV_PM_THROTTLED], 1
     jmp .want_bal
 .below_lim:
     cmp dword [rbx + FDEV_PM_THROTTLED], 0
     je .want_turbo
-    cmp eax, GF108_THERM_RESUME ; 7 C hysteresis floor (68 C) prevents 74<->75 thrash!
+    sub ecx, (GF108_THERM_LIMIT - GF108_THERM_RESUME) ; 7 C hysteresis floor (default 68 C)!
+    cmp eax, ecx
     ja .want_bal
     mov dword [rbx + FDEV_PM_THROTTLED], 0
 .want_turbo:

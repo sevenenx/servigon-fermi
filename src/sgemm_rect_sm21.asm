@@ -1,10 +1,12 @@
 ; =============================================================================
-; sgemm_rect_sm21.asm - 100% Convergent General M x K x N Tiled FP32 GEMM
-;   Supports arbitrary M, N, K + optional transB (flags&1) + optional bias (flags&2)
+; sgemm_rect_sm21.asm - 100% Convergent General M x K x N Tiled FP32 GEMM (v6.1)
+;   Supports arbitrary M, N, K + transB (flags&1) + add_bias (flags&2)
+;                              + transA (flags&4, TN) + beta=1 C+=A*B (flags&8)
 ;   ZERO divergent branches before BAR.SYNC (100% predicated bounds loads!)
 ;   Block=(16,16,1), Grid=(ceil(N/16), ceil(M/16), 1), Shared=2048B, GPR=32
 ;   CB0: [0x00] A_va  [0x08] B_va  [0x10] C_va  [0x18] M  [0x1C] N  [0x20] K
-;        [0x24] flags (bit0=transB, bit1=add_bias)  [0x28] bias_va
+;        [0x24] flags (bit0=transB, bit1=bias, bit2=transA, bit3=beta_add_c)
+;        [0x28] bias_va
 ; =============================================================================
 format binary as 'bin'
 org 0
@@ -25,6 +27,8 @@ sgr_entry:
     nv_ldc32       7,  0, 0x0024             ; flags
     nv_lop_and_imm 8,  7,  1
     nv_isetp_u32   NV_CMP_NE, NV_P3, NV_PT, 8, NV_RZ ; P3 = uniform transB
+    nv_lop_and_imm 8,  7,  4
+    nv_isetp_u32   NV_CMP_NE, NV_P2, NV_PT, 8, NV_RZ ; P2 = uniform transA (TN)
 
     nv_shl_imm     9,  1,  6                 ; ty * 64
     nv_shl_imm     10, 0,  2                 ; tx * 4
@@ -34,8 +38,8 @@ sgr_entry:
     nv_mov32i      24, 1                     ; const 1 for 2D predicate combine
 
 .tile_lp:
-    ; Branchless predicated load A[row, k0+tx]: valid iff (row<M) & (k0+tx<K)
-    nv_iadd        14, 13, 0
+    ; Branchless predicated load A (uniform branch on P2=transA is 100% convergent!)
+    nv_iadd        14, 13, 0                 ; ak = k0 + tx
     nv_isetp_u32   NV_CMP_LT, NV_P0, NV_PT, 3, 4
     nv_isetp_u32   NV_CMP_LT, NV_P1, NV_PT, 14, 6
     nv_mov32i      25, 0
@@ -44,7 +48,10 @@ sgr_entry:
     nv_mov32i_p    NV_P1, 0, 26, 1
     nv_lop_and     25, 25, 26
     nv_isetp_u32   NV_CMP_EQ, NV_P0, NV_PT, 25, 24   ; P0 = (row<M) & (ak<K)
-    nv_imad        16, 3,  6,  14
+    nv_imad        16, 3,  6,  14            ; normal: row * K + ak
+    nv_bra_p       NV_P2, 1, .a_addr
+    nv_imad        16, 14, 4,  3             ; transA (TN): ak * M + row
+.a_addr:
     nv_shl_imm     18, 16, 2
     nv_shr_u32_imm 19, 16, 30
     nv_ldc64       20, 0, 0x0000
@@ -66,7 +73,7 @@ sgr_entry:
     nv_isetp_u32   NV_CMP_EQ, NV_P0, NV_PT, 25, 24
     nv_imad        16, 14, 5,  2             ; normal: bk * N + col
     nv_bra_p       NV_P3, 1, .b_addr
-    nv_imad        16, 2,  6,  14            ; transB: col * K + bk
+    nv_imad        16, 2,  6,  14            ; transB (NT): col * K + bk
 .b_addr:
     nv_shl_imm     18, 16, 2
     nv_shr_u32_imm 19, 16, 30
@@ -109,5 +116,12 @@ sgr_entry:
     nv_ldc64       20, 0, 0x0010
     nv_iadd_cc     20, 20, 18
     nv_iadd_x      21, 21, 19
+    nv_lop_and_imm 8,  7,  8
+    nv_isetp_u32   NV_CMP_EQ, NV_P0, NV_PT, 8, NV_RZ
+    nv_bra_p       NV_P0, 0, .no_beta
+    nv_ld_e32      22, 20, 0                 ; in-VRAM beta=1 accumulate: C += A*B!
+    nv_fadd        12, 12, 22
+.no_beta:
     nv_st_e32      20, 0,  12
+    nv_membar_gl
     nv_exit

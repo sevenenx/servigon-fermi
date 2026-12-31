@@ -33,6 +33,7 @@ extrn schedule_timeout
 extrn __udelay
 extrn fermi_bridge_irq_set
 extrn fermi_pm_boost_turbo_locked
+extrn fermi_compute_claim_nl
 
 section '.text' executable align 16
 
@@ -160,7 +161,10 @@ kfunc fermi_fence_wait_seq
     call PLT.finish_wait
 .ok_nowait:
 .ok:
-    mov [rbx + FDEV_COMP_SEQ], r12
+    cmp r12, [rbx + FDEV_COMP_SEQ]
+    jbe .ok_ret
+    mov [rbx + FDEV_COMP_SEQ], r12 ; monotonic advance only!
+.ok_ret:
     xor eax, eax
     jmp .ret
 .enodev:

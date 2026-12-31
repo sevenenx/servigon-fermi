@@ -50,7 +50,12 @@ klfunc fermi_pm_idle_poll
 .chk_turbo:
     mov edx, [r12 + NV_PTHERM_TEMP]
     and edx, 0x1FF
-    cmp edx, GF108_THERM_LIMIT
+    mov ecx, [rbx + FDEV_THERM_CAP]
+    test ecx, ecx
+    jnz .tc1
+    mov ecx, GF108_THERM_LIMIT
+.tc1:
+    cmp edx, ecx
     jae .do_transition
     cmp eax, GF108_IDLE_BAL_S
     jb .resched
@@ -85,7 +90,12 @@ klfunc fermi_pm_idle_poll
 .do_from_turbo:
     mov edx, [r12 + NV_PTHERM_TEMP]
     and edx, 0x1FF
-    cmp edx, GF108_THERM_LIMIT
+    mov ecx, [rbx + FDEV_THERM_CAP]
+    test ecx, ecx
+    jnz .tc2
+    mov ecx, GF108_THERM_LIMIT
+.tc2:
+    cmp edx, ecx
     jb .turbo_idle_ok
     mov dword [rbx + FDEV_PM_THROTTLED], 1
     inc dword [rbx + FDEV_THROTTLE_CNT]

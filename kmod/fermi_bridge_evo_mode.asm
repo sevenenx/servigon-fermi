@@ -126,6 +126,8 @@ klfunc evo_push_kick
     mov rdi, rbx
     call PLT.fermi_vram_flush
     mov r14, [rbx + FDEV_BAR0]
+    mov dword [rbx + FDEV_MODESET_BUSY], 1
+    and dword [r14 + 0x000640], (not 0x04000000) ; mask PDISP MSI during SV1..3 modeset!
     mov eax, [rbx + FDEV_EVO_PUT]
     shl eax, 2
     mov [r14 + 0x640000], eax

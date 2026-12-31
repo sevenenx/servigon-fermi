@@ -133,6 +133,8 @@ klfunc fermi_probe
     xor eax, eax
     call PLT._dev_warn
 .log_rdy:
+    mov rdi, r12
+    call PLT.fermi_rpm_probe_init
     lea rdi, [r12 + OFF_PCI_DEV_DEV]
     lea rsi, [str_ready]
     mov edx, [rbx + FDEV_KMS_ACTIVE]

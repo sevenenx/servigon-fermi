@@ -1,5 +1,5 @@
 ; =============================================================================
-; fermi_bridge_pm_p3.inc - Ring-0 PowerMizer Exec, Scanout Clk & IOCTL (v6.0.3)
+; fermi_bridge_pm_p3.inc - Ring-0 PowerMizer Exec, Scanout Clk & IOCTL (v6.1)
 ; =============================================================================
 
 ; void fermi_pm_ensure_scanout_clk(struct fermi_dev *fdev)
@@ -36,29 +36,45 @@ kfunc fermi_pm_ensure_scanout_clk
     kret
 kendfunc fermi_pm_ensure_scanout_clk
 
-; int fermi_pm_exec(rdi=kreq, rdx=fdev) - kreq is already kernel memory!
+; int fermi_pm_exec(rdi=kreq, rdx=fdev, rcx=ctx_or_0)
 kfunc fermi_pm_exec
     push rbx
     push r12
+    push r13
     mov r12, rdi
     mov rbx, rdx
+    mov r13, rcx
     test rbx, rbx
     jz .enodev
     cmp qword [rbx + FDEV_BAR0], 0
     je .enodev
     mov eax, [r12 + UPM_CMD]
-    cmp eax, 3
+    cmp eax, 4
     ja .einval
     test eax, eax
     jz .fill
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
-    cmp dword [r12 + UPM_CMD], 1
-    jne .not_turbo
-    mov rdi, rbx
-    call fermi_pm_boost_turbo_locked
-    jmp .unlk_pf
-.not_turbo:
+    test r13, r13
+    jz .pm_own_ok
+    mov rcx, [rbx + FDEV_COMPUTE_OWNER]
+    test rcx, rcx
+    jz .pm_own_ok
+    cmp rcx, r13
+    jne .unlk_ebusy
+.pm_own_ok:
+    mov eax, [r12 + UPM_CMD]
+    cmp eax, 1
+    je .cmd_turbo
+    cmp eax, 4
+    je .cmd_tcap
+    test r13, r13
+    jz .do_down
+    cmp dword [r13 + FCTX_BOOSTED], 0
+    je .do_down
+    mov dword [r13 + FCTX_BOOSTED], 0
+    lock dec dword [rbx + FDEV_BOOST_REFS]
+.do_down:
     call pm_drain_pfifo_nl
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_lock
@@ -70,6 +86,41 @@ kfunc fermi_pm_exec
 .deep:
     call pm_set_deep_idle_nl
 .unlk_pm:
+    lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_unlock
+    jmp .unlk_pf
+.cmd_turbo:
+    test r13, r13
+    jz .go_turbo
+    cmp dword [r13 + FCTX_BOOSTED], 0
+    jne .go_turbo
+    mov dword [r13 + FCTX_BOOSTED], 1
+    lock inc dword [rbx + FDEV_BOOST_REFS]
+.go_turbo:
+    mov rdi, rbx
+    call fermi_pm_boost_turbo_locked
+    jmp .unlk_pf
+.cmd_tcap:
+    mov eax, [r12 + UPM_ARG]
+    cmp eax, 60
+    mov ecx, 60
+    cmovb eax, ecx
+    cmp eax, 82
+    mov ecx, 82
+    cmova eax, ecx
+    mov [rbx + FDEV_THERM_CAP], eax
+    mov rdi, rbx
+    call fermi_pm_read_therm
+    cmp eax, [rbx + FDEV_THERM_CAP]
+    jb .unlk_pf
+    mov dword [rbx + FDEV_PM_THROTTLED], 1
+    cmp dword [rbx + FDEV_PM_MODE], 1
+    jne .unlk_pf
+    inc dword [rbx + FDEV_THROTTLE_CNT]
+    call pm_drain_pfifo_nl
+    lea rdi, [rbx + FDEV_PM_LOCK]
+    call PLT.mutex_lock
+    call pm_set_balanced_nl
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_unlock
 .unlk_pf:
@@ -91,18 +142,21 @@ kfunc fermi_pm_exec
     mov [r12 + UPM_THROTTLE], eax
     xor eax, eax
     jmp .ret
-.einval:
-    mov eax, -EINVAL
+.unlk_ebusy:
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_unlock
+    mov eax, -EBUSY
     jmp .ret
-.enodev:
-    mov eax, -ENODEV
-.ret:
+.einval: mov eax, -EINVAL
+    jmp .ret
+.enodev: mov eax, -ENODEV
+.ret: pop r13
     pop r12
     pop rbx
     kret
 kendfunc fermi_pm_exec
 
-; long fermi_ioctl_pm(struct fermi_dev *fdev, void __user *arg)
+; long fermi_ioctl_pm(struct fermi_file_ctx *ctx, void __user *arg)
 kfunc fermi_ioctl_pm
     push rbx
     push r12
@@ -116,7 +170,8 @@ kfunc fermi_ioctl_pm
     test rax, rax
     jnz .efault
     mov rdi, rsp
-    mov rdx, rbx
+    mov rdx, [rbx + FCTX_FDEV]
+    mov rcx, rbx
     call fermi_pm_exec
     test eax, eax
     js .ret_err
@@ -141,3 +196,4 @@ kfunc fermi_ioctl_pm
 kendfunc fermi_ioctl_pm
 
 include 'fermi_bridge_pm_idle.inc'
+include 'fermi_bridge_pm_v61.inc'

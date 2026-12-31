@@ -41,6 +41,13 @@
     cmp r15d, 2500
     jb .sv_loop
 .sv_done:
+    mov dword [rbx + FDEV_MODESET_BUSY], 0
+    cmp dword [rbx + FDEV_VBL_MASK], 0
+    je .sv_out
+    mov dword [r14 + 0x610024], 0x0000000C
+    or dword [r14 + 0x000640], 0x04000000
+    mov byte [r14 + 0x088068], 0xFF
+.sv_out:
     add rsp, 24
     pop r15
     pop r14
@@ -80,6 +87,14 @@ kfunc fermi_evo_modeset
     and r15d, -256
     mov [rbx + FDEV_HEAD_PITCH + r12*4], r15d
     mov dword [rbx + FDEV_SH_H + r12*4], 0
+    mov dword [rbx + FDEV_FB_BACK + r12*4], 1 ; modeset shows FB_A, next upload writes FB_B!
+    lea rdi, [rbx + FDEV_FB_PDIRTY]
+    mov eax, r12d
+    shl eax, 8
+    add rdi, rax
+    xor eax, eax
+    mov ecx, 32
+    rep stosq
     mov edx, r12d
     shl edx, 10                 ; ho = head * 0x400
     mov rdi, rsp                ; pb

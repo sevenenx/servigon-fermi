@@ -66,6 +66,8 @@ kfunc fermi_drm_postclose
     mov rdi, rbx
     call PLT.fermi_vram_release_ctx
     mov rdi, rbx
+    call PLT.fermi_pm_release_ctx
+    mov rdi, rbx
     call PLT.fermi_dma_release_all
     mov rdi, rbx
     call PLT.kfree
@@ -76,6 +78,7 @@ kendfunc fermi_drm_postclose
 
 ; DRM ioctl adapters: (rdi=drm_dev, rsi=kdata, rdx=drm_file) -> eax
 klfunc fermi_drm_pm
+    mov rcx, [rdx + OFF_DFILE_PRIV]
     mov rdx, [rdi + KMS_FDEV]
     mov rdi, rsi
     call PLT.fermi_pm_exec
@@ -124,6 +127,13 @@ klfunc fermi_drm_stat
     kret
 kendfunc fermi_drm_stat
 
+klfunc fermi_drm_telem
+    mov rdx, [rdi + KMS_FDEV]
+    mov rdi, rsi
+    call PLT.fermi_telem_v1_fill
+    kret
+kendfunc fermi_drm_telem
+
 section '.rodata' align 8
 klobj s_dioc_pm
     db 'FERMI_PM_CTL', 0
@@ -146,6 +156,9 @@ kendobj s_dioc_vfre
 klobj s_dioc_stat
     db 'FERMI_GPU_STAT', 0
 kendobj s_dioc_stat
+klobj s_dioc_tel
+    db 'FERMI_TELEM_V1', 0
+kendobj s_dioc_tel
 
 align 8
 kobj fermi_drm_ioctls
@@ -170,4 +183,7 @@ kobj fermi_drm_ioctls
     ; 6: DRM_IOCTL_FERMI_GPU_STAT (0x46)
     dd DRM_IOC_FERMI_STAT, K_DRM_RENDER_ALLOW
     dq fermi_drm_stat, s_dioc_stat
+    ; 7: DRM_IOCTL_FERMI_TELEM_V1 (0x47)
+    dd DRM_IOC_FERMI_TELEM, K_DRM_RENDER_ALLOW
+    dq fermi_drm_telem, s_dioc_tel
 kendobj fermi_drm_ioctls

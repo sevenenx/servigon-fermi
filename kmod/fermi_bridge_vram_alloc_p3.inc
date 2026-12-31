@@ -13,6 +13,7 @@ kfunc fermi_r0_res_init
     lea rdi, [rbx + FDEV_PM_LOCK]
     call PLT.mutex_init_generic
     mov dword [rbx + FDEV_PM_MHZ], 540
+    mov dword [rbx + FDEV_THERM_CAP], 75
     mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF ; sync HW IB_PUT once on first submit
     mov qword [rbx + FDEV_FENCE_SEQ], 16 ; start above cold-boot init seq=1
     mov qword [rbx + FDEV_COMP_SEQ], 16 ; cold-boot fence parity (diff=0 < 12 backpressure!)
@@ -24,6 +25,20 @@ kfunc fermi_r0_res_init
     mov [rbx + FDEV_BAR1], rax
     test rax, rax
     jz .alloc_bufs
+    ; Fail-closed verify Ch0 PDE[11] is 4 KiB SPT (lo bit0 LPT==0 AND hi bit0 SPT==1)!
+    ; Refuses 128 KiB LPT (GF108 hardware swizzles LPT bits [15:14]<->[13:10] vs linear EVO!).
+    mov rdi, rbx
+    mov esi, 0x00110000 + (11 * 8)
+    call PLT.fermi_vram_rd32
+    test eax, 1
+    jnz .no_disp_dma
+    mov rdi, rbx
+    mov esi, 0x00110000 + (11 * 8) + 4
+    call PLT.fermi_vram_rd32
+    test eax, 1
+    jz .no_disp_dma
+    mov dword [rbx + FDEV_DISP_DMA_OK], 1
+.no_disp_dma:
     lea rdi, [r12 + OFF_PCI_DEV_DEV]
     mov esi, 4096
     lea rdx, [rbx + FDEV_FENCE_DMA]

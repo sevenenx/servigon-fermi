@@ -9,6 +9,7 @@
 1. **[`01_full_ring0_architecture_and_perf.md`](01_full_ring0_architecture_and_perf.md)** — Full Ring-0 engine architecture (`PFIFO`, `PM`, `Userptr DMA`, `Per-FD VRAM Heap`, `DRM Render Node`) and **live GF108M silicon benchmarks vs `v5.1`**: **`1.64×` faster sync submit (`10.46 µs`), `7.3×` faster async batch (`2.35 µs`), `+40 %` write (`1,901.7 MB/s`), `+48 %` read (`1,907.4 MB/s`), and `7.33×` less RAM (`48 KiB`, `-86 %`, `0` `fermi-daemon`)**.
 2. **[`02_lock_hierarchy_and_safety_verification.md`](02_lock_hierarchy_and_safety_verification.md)** — Strict 5-level Ring-0 lock hierarchy (`PFIFO -> PM -> DISP -> GTT -> FCTX`), zero-SSE / zero-red-zone / `<= 1024 B` kernel frame invariants, automatic `SIGKILL` VRAM/DMA reclamation, and 100 % offline verification gates.
 3. **[`03_drm_render_node_and_zero_daemon_upgrade.md`](03_drm_render_node_and_zero_daemon_upgrade.md)** — How `/dev/dri/renderD*` (`DRM_IOCTL_FERMI_*`) unlocks sandboxed Wayland & browser clients, cold-boot one-shot `fermi-engine-init` handoff, 1-second GRUB failsafe, and safe controlled upgrade commands.
+4. **[`04_release_history_and_benchmarks.md`](04_release_history_and_benchmarks.md)** — Living version-by-version RAM footprint (`v4.2 → v6.0.3`), live GF108M silicon benchmark ledger (`push_us`, `MB/s`, `GFLOPS`, `FPS`, idle `°C`), and template for all future releases.
 
 ---
 

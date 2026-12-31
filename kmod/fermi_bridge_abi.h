@@ -10,7 +10,7 @@
 #include <sys/ioctl.h>
 #endif
 
-#define FERMI_BRIDGE_ABI_VER       0x00060000U
+#define FERMI_BRIDGE_ABI_VER       0x00060100U
 #define FERMI_BRIDGE_MAX_BUFS      64U
 #define FERMI_BRIDGE_MAX_ALLOC     (128ULL * 1024ULL * 1024ULL)
 #define FERMI_BRIDGE_MAX_GTT       (512ULL * 1024ULL * 1024ULL)
@@ -185,5 +185,7 @@ struct fermi_gpu_stat {
 #define DRM_IOCTL_FERMI_VRAM_ALLOC  _IOWR('d', 0x44, struct fermi_vram_alloc)
 #define DRM_IOCTL_FERMI_VRAM_FREE   _IOW('d',  0x45, struct fermi_vram_free)
 #define DRM_IOCTL_FERMI_GPU_STAT    _IOR('d',  0x46, struct fermi_gpu_stat)
+
+#include "fermi_bridge_abi_v61.h"
 
 #endif

@@ -8,6 +8,7 @@ FD_VRAM_LPT2      = 0x00158000               ; Ch0 PDE[7]: 128 MiB linear (0x380
 FD_VRAM_LPT3      = 0x0015A000               ; Ch0 PDE[8]:  64 MiB linear (0x40000000)
 FD_VRAM_LPT_BL    = 0x0015C000               ; Ch0 PDE[9]:  32 MiB kind=0xFE (0x48000000)
 FD_VRAM_LPT_Z     = 0x0015E000               ; Ch0 PDE[10]: 16 MiB kind=0x7B (0x50000000)
+FD_VRAM_DISP_SPT  = 0x00500000               ; Ch0 PDE[11]: 256K FULL 4KiB SPT (unswizzled linear EVO FB DMA!)
 
 FD_VRAM_UPPER_P   = 0x10000000               ; 192 MiB upper linear DDR3
 FD_VRAM_BL_PHYS   = 0x1C000000               ;  32 MiB block-linear color/tex DDR3
@@ -85,6 +86,47 @@ fd_map_upper_and_tiled:
     mov ecx, 64
     mov r8d, GF100_KIND_Z24S8
     call fd_fill_lpt_kind
+    ; PDE[11] = FULL 4 KiB SPT (64 MiB @ 0x58000000 -> phys 0x20000000..0x23FFFFFF)
+    ; CRITICAL GF108 HW LAW: 128 KiB LPT applies 4-way 1 KiB partition swizzle (bits [15:14]<->[13:10])
+    ; even for kind=0, breaking linear EVO scanout! 4 KiB SPT is 100% unswizzled raw physical DDR3!
+    mov rdi, FD_VRAM_DISP_SPT
+    mov esi, GF100_PDE_PTSZ_FULL
+    call fermi_pde_encode_spt
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    mov rsi, FD_VRAM_PD + 11*8
+    call pramin_wr64
+    push rbx
+    xor rbx, rbx
+.disp_spt_lp:
+    cmp rbx, 16384                           ; 16384 x 4 KiB = 64 MiB (0x20000000..0x23FFFFFF)
+    jae .disp_spt_z
+    mov rax, rbx
+    shl rax, 12
+    lea rdi, [0x20000000 + rax]
+    mov esi, GF100_TARGET_VRAM
+    mov edx, GF100_PTE_PRESENT
+    call fermi_pte_encode
+    mov rdx, rax
+    lea rdi, [hal_ctx]
+    lea rsi, [FD_VRAM_DISP_SPT + rbx*8]
+    call pramin_wr64
+    inc rbx
+    jmp .disp_spt_lp
+.disp_spt_z:
+    xor rbx, rbx
+.disp_z_lp:
+    cmp rbx, 32                              ; zero upper 128 KiB (0x5C000000..0x5FFFFFFF unmapped!)
+    jae .disp_spt_done
+    mov rax, rbx
+    shl rax, 12
+    lea rdi, [hal_ctx]
+    lea rsi, [FD_VRAM_DISP_SPT + 0x20000 + rax]
+    call pramin_zero_4k
+    inc rbx
+    jmp .disp_z_lp
+.disp_spt_done:
+    pop rbx
     ; Map 1 MiB FD_VRAM_GTT_SPT into BAR1+0x200000 (SPT[0x200..0x2FF]) -> 0 PRAMIN race!
     push rbx
     xor rbx, rbx

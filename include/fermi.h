@@ -179,6 +179,8 @@ int  fermi_v60_userptr_dma(fermi_ctx_t *ctx, void *user_ptr, uint64_t vram_va,
 int  fermi_v60_pm_ctl(fermi_ctx_t *ctx, uint32_t cmd, uint32_t *mhz_out,
                       uint32_t *therm_out);
 
+#include "fermi_v61.h"
+
 #ifdef __cplusplus
 }
 #endif

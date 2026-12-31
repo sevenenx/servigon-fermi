@@ -1,5 +1,7 @@
 ; =============================================================================
-; fermi_bridge_pfifo_p3.inc - Ring-0 Zero-Daemon Submit Exec & IOCTL (v6.0)
+; fermi_bridge_pfifo_p3.inc - Ultra-Fast Ring-0 Zero-Daemon Submit & IOCTL (v6.1)
+; Inline turbo steady-state check, L1 stack-buffered <=64dw 64-bit WC burst,
+; inline PTIMER emit & inline L1 coherent fence spin (0 fastpath PCIe reads!).
 ; =============================================================================
 
 ; int fermi_submit_exec(rdi=kreq, rdx=ctx)
@@ -9,8 +11,9 @@ kfunc fermi_submit_exec
     push r13
     push r14
     push r15
-    sub rsp, 24                 ; [rsp]=slot_off, [rsp+8]=ts_va, [rsp+16]=ts_cpu
+    sub rsp, 280                ; [0]=slot_off,[8]=ts_va,[16]=ts_cpu,[24]=pb_src/ctx,[32..287]=fast_pb
     mov r12, rdi
+    mov [rsp + 24], rdx         ; save ctx for exclusive compute ownership check
     mov rbx, [rdx + FCTX_FDEV]
     test rbx, rbx
     jz .enodev
@@ -19,21 +22,31 @@ kfunc fermi_submit_exec
     cmp qword [rbx + FDEV_PB_BUF], 0
     je .enodev
     mov r13d, [r12 + USUB_PB_DWORDS]
-    test r13d, r13d
-    jz .einval
-    cmp r13d, FERMI_PB_MAX_DWORDS
+    lea eax, [r13d - 1]
+    cmp eax, FERMI_PB_MAX_DWORDS - 1
     ja .einval
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_lock
+    mov rdi, rbx
+    mov rsi, [rsp + 24]
+    call PLT.fermi_compute_claim_nl
+    test eax, eax
+    js .unlk_ebusy
     test dword [r12 + USUB_FLAGS], 2
     jnz .skip_boost
+    ; v6.1 hotpath: inline steady-state turbo check (saves retpoline on 63/64 submits!)
+    mov dword [rbx + FDEV_PM_IDLE_SEC], 0
+    cmp dword [rbx + FDEV_PM_MODE], 1
+    jne .do_boost
+    test byte [rbx + FDEV_LAUNCHES], 63
+    jnz .skip_boost
+.do_boost:
     mov rdi, rbx
     call PLT.fermi_pm_boost_turbo_locked
 .skip_boost:
-    ; Backpressure guard: never overwrite an in-flight slot in the 8-slot 3D_PB ring!
     mov rax, [rbx + FDEV_FENCE_SEQ]
     sub rax, [rbx + FDEV_COMP_SEQ]
-    cmp rax, 12                 ; >= 6 async submits (2 seq each) in flight -> drain
+    cmp rax, 12                 ; backpressure guard on 8-slot 3D_PB ring
     jb .bp_ok
     mov rdi, rbx
     mov rsi, [rbx + FDEV_FENCE_SEQ]
@@ -42,7 +55,12 @@ kfunc fermi_submit_exec
     test eax, eax
     js .sub_tmo
 .bp_ok:
+    lea rdi, [rsp + 32]         ; L1-hot stack buffer for <=64 dwords (100% of launches!)
+    cmp r13d, 64
+    jbe .cp_go
     mov rdi, [rbx + FDEV_PB_BUF]
+.cp_go:
+    mov [rsp + 24], rdi
     mov rsi, [r12 + USUB_PB_PTR]
     mov edx, r13d
     shl edx, 2
@@ -67,35 +85,50 @@ kfunc fermi_submit_exec
     inc ecx
     and ecx, 7
     mov [rbx + FDEV_PB_SLOT], ecx
-    shl eax, 14                 ; rotating 8 x 16 KiB PB ring (async-safe!)
+    shl eax, 14                 ; rotating 8 x 16 KiB PB ring
     mov [rsp + 0], rax
     lea rdi, [r8 + FD_BAR1_3DPB_OFF + rax]
-    mov rdx, [rsp + 8]
+    ; Inline start PTIMER timestamp emit (saves 1 retpoline!)
+    mov dword [rdi + 0], 0x200406C0
+    mov dword [rdi + 4], 0
+    mov dword [rdi + 8], edx
     lea ecx, [r15d - 1]
-    xor r8d, r8d
-    call pfifo_emit_ts
-    mov rdi, rax
-    mov rsi, [rbx + FDEV_PB_BUF]
+    mov dword [rdi + 12], ecx
+    mov dword [rdi + 16], 0
+    add rdi, 20
+    ; 64-bit WC burst copy (2x fewer PCIe write transactions than rep movsd!)
+    mov rsi, [rsp + 24]
     mov ecx, r13d
-    rep movsd
+    shr ecx, 1
+    rep movsq
+    test r13d, 1
+    jz .end_ts
+    movsd
+.end_ts:
     mov rdx, [rsp + 8]
     add rdx, 16
-    mov ecx, r15d
-    xor r8d, r8d                ; skip hard-IRQ on tiny <=8 dword sync submits!
+    mov dword [rdi + 0], 0x200406C0
+    mov dword [rdi + 4], 0
+    mov dword [rdi + 8], edx
+    mov dword [rdi + 12], r15d
+    mov dword [rdi + 16], 0
+    add rdi, 20
     test dword [r12 + USUB_FLAGS], 1
     jnz .want_msi
     cmp r13d, 8
-    jbe .emit_end
+    jbe .ring_it
 .want_msi:
-    mov r8d, [rbx + FDEV_IRQ_ARMED]
-.emit_end:
-    call pfifo_emit_ts
-    mov r8, [rbx + FDEV_BAR1]
+    cmp dword [rbx + FDEV_IRQ_ARMED], 0
+    je .ring_it
+    mov dword [rdi + 0], 0x200106C3
+    mov dword [rdi + 4], NV90C0_QUERY_INTR_BIT
+    add rdi, 8
+.ring_it:
     mov rdx, [rsp + 0]
     lea rcx, [r8 + FD_BAR1_3DPB_OFF + rdx]
-    sub rax, rcx
-    shr eax, 2
-    mov esi, eax
+    sub rdi, rcx
+    shr edi, 2
+    mov esi, edi
     add edx, FD_VA_3D_PB
     call pfifo_ring_nl
     mov [r12 + USUB_FENCE_SEQ], r15
@@ -103,6 +136,19 @@ kfunc fermi_submit_exec
     mov dword [r12 + USUB_STATUS], 0
     test dword [r12 + USUB_FLAGS], 1
     jnz .sub_done
+    ; Inline L1 coherent SYSRAM fast-spin (saves fermi_fence_wait_seq call on sub-15us ops!)
+    mov r8, [rbx + FDEV_FENCE_CPU]
+    test r8, r8
+    jz .slow_wait
+    mov ecx, 4096
+.fspin:
+    mov eax, [r8 + 16]
+    sub eax, r15d
+    jns .fast_hit
+    pause
+    dec ecx
+    jnz .fspin
+.slow_wait:
     mov rdi, rbx
     mov esi, r15d
     mov edx, [r12 + USUB_WAIT_MS]
@@ -110,6 +156,10 @@ kfunc fermi_submit_exec
     test eax, eax
     js .sub_tmo
     mov r8, [rsp + 16]
+    jmp .got_ns
+.fast_hit:
+    mov [rbx + FDEV_COMP_SEQ], r15
+.got_ns:
     mov rax, [r8 + 24]
     sub rax, [r8 + 8]
     mov [r12 + USUB_GPU_NS], rax
@@ -123,22 +173,20 @@ kfunc fermi_submit_exec
 .sub_tmo:
     mov dword [r12 + USUB_STATUS], -ETIMEDOUT
     call pfifo_recover_nl
-    lea rdi, [rbx + FDEV_PFIFO_LOCK]
-    call PLT.mutex_unlock
     mov eax, -ETIMEDOUT
-    jmp .ret
-.unlk_efault:
+.unlk_ebusy:
+    mov r13d, eax
     lea rdi, [rbx + FDEV_PFIFO_LOCK]
     call PLT.mutex_unlock
-    mov eax, -EFAULT
+    mov eax, r13d
     jmp .ret
-.enodev:
-    mov eax, -ENODEV
+.unlk_efault: mov eax, -EFAULT
+    jmp .unlk_ebusy
+.enodev: mov eax, -ENODEV
     jmp .ret
-.einval:
-    mov eax, -EINVAL
+.einval: mov eax, -EINVAL
 .ret:
-    add rsp, 24
+    add rsp, 280
     pop r15
     pop r14
     pop r13
@@ -147,36 +195,4 @@ kfunc fermi_submit_exec
     kret
 kendfunc fermi_submit_exec
 
-; long fermi_ioctl_submit(struct fermi_file_ctx *ctx, void __user *arg)
-kfunc fermi_ioctl_submit
-    push rbx
-    push r12
-    sub rsp, 64
-    mov rbx, rdi
-    mov r12, rsi
-    mov rdi, rsp
-    mov rsi, r12
-    mov edx, SZ_UAPI_SUBMIT
-    call PLT._copy_from_user
-    test rax, rax
-    jnz .efault
-    mov rdi, rsp
-    mov rdx, rbx
-    call fermi_submit_exec
-    mov ebx, eax
-    mov rdi, r12
-    mov rsi, rsp
-    mov edx, SZ_UAPI_SUBMIT
-    call PLT._copy_to_user
-    test rax, rax
-    jnz .efault
-    movsxd rax, ebx
-    jmp .ret
-.efault:
-    mov rax, -EFAULT
-.ret:
-    add rsp, 64
-    pop r12
-    pop rbx
-    kret
-kendfunc fermi_ioctl_submit
+include 'fermi_bridge_pfifo_p4.inc'

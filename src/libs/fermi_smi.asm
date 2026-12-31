@@ -97,7 +97,7 @@ plobj k_fmt_json
 pendobj k_fmt_json
 plobj k_fmt_tbl
     db '+-------------------------------------------------------------------------+', 10
-    db '| Fermi-Servigon SMI v6.0   Bridge: %-14s   100%% Pure FASM2     |', 10
+    db '| Fermi-Servigon SMI v6.1   Bridge: %-14s   100%% Pure FASM2     |', 10
     db '+-------------------------------+------------------+----------------------+', 10
     db '| GPU 0: NVIDIA GF108M NVS5400M | PCI 0000:01:00.0 | Arch: Fermi sm_21    |', 10
     db '| Clock: %4u MHz (%s) Power: %-11s | Temp: %2u C | Clients: %2u/16 |', 10

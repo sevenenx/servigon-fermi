@@ -71,6 +71,8 @@ klfunc fermi_ioctl
     je .ioc_vfree
     cmp esi, FERMI_IOC_GPU_STAT
     je .ioc_stat
+    cmp esi, FERMI_IOC_TELEM_V1
+    je .ioc_telem
     mov rax, -ENOTTY
     jmp .ret
 .ioc_info:
@@ -120,7 +122,6 @@ klfunc fermi_ioctl
     call PLT.fermi_ioctl_pramin
     jmp .ret
 .ioc_pm:
-    mov rdi, [rbx + FCTX_FDEV]
     mov rsi, rax
     call PLT.fermi_ioctl_pm
     jmp .ret
@@ -148,6 +149,11 @@ klfunc fermi_ioctl
     mov rdi, [rbx + FCTX_FDEV]
     mov rsi, rax
     call PLT.fermi_ioctl_gpu_stat
+    jmp .ret
+.ioc_telem:
+    mov rdi, [rbx + FCTX_FDEV]
+    mov rsi, rax
+    call PLT.fermi_ioctl_telem_v1
     jmp .ret
 .efault:
     mov rax, -EFAULT

@@ -44,15 +44,17 @@ def build_all() -> list[Path]:
     # 1. Core libfermi.so (100% Pure FASM2 Core + 100% Pure FASM2 Shader Compiler v5 — 0 C!)
     libfermi = DIST / 'libfermi.so'
     core_asms = [LIBS / 'core' / f'libfermi_{m}.asm' for m in
-                 ('ipc', 'ring0', 'shm', 'vram', '3d', '3d_ext', 'tex_adv', '3d_adv', 'disp', 'gtt', 'prime', 'v51', 'v51_perf')]
+                 ('ipc', 'ring0', 'shm', 'vram', '3d', '3d_ext', 'tex_adv', '3d_adv', 'disp', 'gtt', 'prime', 'v51', 'v51_perf', 'v61')]
     sc_asms = [LIBS / 'sc' / f'{m}.asm' for m in (
         'fermi_glsl_lex', 'fermi_glsl_builtin', 'fermi_glsl_expr',
         'fermi_glsl_stmt', 'fermi_glsl_cfg', 'fermi_glsl_v5_math',
         'fermi_glsl_v5_lang', 'fermi_glsl_v5_stages',
         'vk_spirv_sm21', 'vk_spirv_gfx')]
-    build_fasm2_so(libfermi, core_asms + sc_asms, ['-lm'],
+    build_fasm2_so(libfermi, core_asms + sc_asms, ['-lm', '-ldl'],
                    include_dirs=[LIBS / 'core', LIBS / 'sc'])
     built.append(libfermi)
+    from gen_uapi_dist import emit_dist_uapi
+    emit_dist_uapi(DRV_ROOT)
 
     libcuda = DROPIN / 'libcuda.so.1'
     build_fasm2_so(libcuda, [LIBS / 'libcuda_fermi.asm', LIBS / 'libcuda_ext.asm'],

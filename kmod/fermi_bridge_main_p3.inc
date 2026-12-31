@@ -18,6 +18,8 @@ klfunc fermi_remove
     test rbx, rbx
     jz .done
     mov qword [g_fdev], 0
+    mov rdi, r12
+    call PLT.fermi_rpm_remove_fini
     mov rdi, rbx
     call PLT.fermi_kms_fini
     mov rdi, rbx

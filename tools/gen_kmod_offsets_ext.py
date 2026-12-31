@@ -177,4 +177,6 @@ DEFS_EXT = [
     ('OFF_RL_LOCK', 'offsetof(struct ratelimit_state, lock)'),
     ('OFF_RL_INTVL', 'offsetof(struct ratelimit_state, interval)'),
     ('OFF_RL_BURST', 'offsetof(struct ratelimit_state, burst)'),
+    ('OFF_PM_RSUSP', 'offsetof(struct dev_pm_ops, runtime_suspend)'),
+    ('OFF_PM_RRES', 'offsetof(struct dev_pm_ops, runtime_resume)'),
 ]

@@ -15,13 +15,9 @@ logs/
 *.log
 Makefile.local
 AGENTS.md
-
-# Never commit dumped VBIOS ROMs or proprietary firmware
 *.rom
 *vbios*.bin
 *.fw
-
-# Python bytecode & editor clutter
 __pycache__/
 *.pyc
 *.pyo
