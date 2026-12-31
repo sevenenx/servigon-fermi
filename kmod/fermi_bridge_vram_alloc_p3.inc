@@ -17,6 +17,14 @@ kfunc fermi_r0_res_init
     mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF ; sync HW IB_PUT once on first submit
     mov qword [rbx + FDEV_FENCE_SEQ], 16 ; start above cold-boot init seq=1
     mov qword [rbx + FDEV_COMP_SEQ], 16 ; cold-boot fence parity (diff=0 < 12 backpressure!)
+    mov r8, [rbx + FDEV_BAR0]
+    test r8, r8
+    jz .no_ch0_snap
+    mov eax, [r8 + 0x003000]    ; snapshot cold-boot NV_PFIFO_CH_BASE (0x003000) for self-heal
+    test eax, 0x80000000
+    jz .no_ch0_snap
+    mov [rbx + FDEV_CH0_BIND], eax
+.no_ch0_snap:
     mov rdi, r12
     mov esi, 1
     xor edx, edx

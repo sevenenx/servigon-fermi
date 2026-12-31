@@ -153,20 +153,12 @@ EOF
     tmp_sudo="$(mktemp /tmp/fermi-hw-sudoers.XXXXXX)"
     trap 'rm -f "$tmp_sudo"' EXIT
     cat > "$tmp_sudo" <<EOF
-# Least-privilege GF108M (0000:01:00.0) hardware helper (exact subcommands only)
+# Least-privilege GF108M (0000:01:00.0) hardware helper (read-only NOPASSWD only; v6.2 hardened!)
 ${DEV_USER} ALL=(root) NOPASSWD: ${HELPER_DST} probe, \\
     ${HELPER_DST} status, \\
     ${HELPER_DST} dmesg, \\
     ${HELPER_DST} logbook, \\
-    ${HELPER_DST} dump-vbios, \\
-    ${HELPER_DST} pci-reset, \\
-    ${HELPER_DST} uio-bind, \\
-    ${HELPER_DST} uio-unbind, \\
-    ${HELPER_DST} vfio-bind, \\
-    ${HELPER_DST} vfio-unbind, \\
-    ${HELPER_DST} bridge-load, \\
-    ${HELPER_DST} bridge-load-safe, \\
-    ${HELPER_DST} bridge-unload
+    ${HELPER_DST} dump-vbios
 EOF
     visudo -cf "$tmp_sudo" >/dev/null || die "visudo validation failed; aborting"
     install -o root -g root -m 0440 "$tmp_sudo" "$SUDOERS_DST"

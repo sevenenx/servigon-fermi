@@ -22,7 +22,8 @@ extrn fermi_push_raw
 section '.rodata' align 8
 plobj k_caps_csv
     db ',ring0,sgemm_rect_tn,sgemm_rect_beta,sgemm_rect_4x4,batch_async,'
-    db 'userptr_safe,runtime_pm,telem_v1,hw_vblank,double_buf_evo,therm_cap,disp_dma,exclusive_compute,', 0
+    db 'userptr_safe,runtime_pm,telem_v1,hw_vblank,double_buf_evo,therm_cap,'
+    db 'disp_dma,exclusive_compute,ring0_self_heal,daemon_collision_guard,bar0_lockdown,', 0
 pendobj k_caps_csv
 plobj k_env_sdir
     db 'FERMI_SHADER_DIR', 0
@@ -53,7 +54,7 @@ section '.text' executable align 16
 
 ; uint32_t fermi_abi_version(void)
 pfunc fermi_abi_version
-    mov eax, FIPC_ABI_V61
+    mov eax, FIPC_ABI_V62
     pret
 pendfunc fermi_abi_version
 

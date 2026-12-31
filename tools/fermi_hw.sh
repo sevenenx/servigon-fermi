@@ -37,6 +37,12 @@ chmod_pci_bars() {
     chmod 0660 "${nodes[@]}"
 }
 
+lock_pci_bars_root_only() {
+    local p nodes=()
+    for p in resource0 resource1 resource1_wc; do [[ -e "${PCI_SYS}/${p}" ]] && nodes+=("${PCI_SYS}/${p}"); done
+    [[ ${#nodes[@]} -gt 0 ]] && chown root:root "${nodes[@]}" && chmod 0600 "${nodes[@]}"
+}
+
 chmod_vfio_group() {
     verify_gf108
     [[ -L "${PCI_SYS}/iommu_group" ]] || die "No IOMMU group on $PCI_DEV"
@@ -73,9 +79,9 @@ chmod_bridge_dev() {
     chown "root:${DEV_USER}" /dev/fermi0 && chmod 0660 /dev/fermi0
     for d in "${PCI_SYS}"/drm/card*; do [[ -d "$d" ]] && n="/dev/dri/$(basename "$d")" && [[ -c "$n" ]] && chown root:video "$n" && chmod 0660 "$n"; done
     for d in "${PCI_SYS}"/drm/renderD*; do [[ -d "$d" ]] && n="/dev/dri/$(basename "$d")" && [[ -c "$n" ]] && chown "root:${DEV_USER}" "$n" && chmod 0660 "$n"; done
-    chmod_pci_bars
-    log_sync "granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI + BAR0/BAR1 (BAR3 blocked)"
-    echo "fermi-hw: granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI + BAR0/BAR1 (BAR3 blocked)"
+    lock_pci_bars_root_only
+    log_sync "granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI (BAR0/BAR1/BAR3 locked 0600 root:root)"
+    echo "fermi-hw: granted root:${DEV_USER} 0660 on /dev/fermi0 + 01:00.0 DRI (BAR0/BAR1/BAR3 locked 0600 root:root)"
 }
 
 cmd_probe() {
@@ -89,11 +95,8 @@ cmd_status() {
     echo "=== PCI 01:00.0 ==="
     lspci -nnk -s "$PCI_DEV"
     echo "runtime_status=$(cat "${PCI_SYS}/power/runtime_status" 2>/dev/null || echo unknown)"
-    if [[ -L "${PCI_SYS}/iommu_group" ]]; then
-        echo "iommu_group=$(basename "$(readlink -f "${PCI_SYS}/iommu_group")")"
-    else
-        echo "iommu_group=none (no VT-d; use fermi_bridge or uio_pci_generic)"
-    fi
+    if [[ -L "${PCI_SYS}/iommu_group" ]]; then echo "iommu_group=$(basename "$(readlink -f "${PCI_SYS}/iommu_group")")"
+    else echo "iommu_group=none (no VT-d; use fermi_bridge or uio_pci_generic)"; fi
     [[ -c /dev/fermi0 ]] && echo "bridge_dev=/dev/fermi0 ($(stat -c '%a %U:%G' /dev/fermi0))" || echo "bridge_dev=none"
     echo "cmdline=$(cat /proc/cmdline)"
 }
@@ -166,9 +169,7 @@ cmd_bridge_load() {
 cmd_bridge_unload() {
     verify_gf108; log_sync "bridge-unload start"
     unbind_driver fermi_bridge
-    if grep -q '^fermi_bridge ' /proc/modules; then
-        rmmod fermi_bridge 2>/dev/null || log_sync "rmmod deferred (compositor holds old DRM fd)"
-    fi
+    if grep -q '^fermi_bridge ' /proc/modules; then rmmod fermi_bridge 2>/dev/null || log_sync "rmmod deferred (compositor holds old DRM fd)"; fi
     bind_driver uio_pci_generic; chmod_uio_dev
     log_sync "bridge-unload complete (restored uio_pci_generic)"
 }

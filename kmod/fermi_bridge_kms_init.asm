@@ -162,7 +162,7 @@ klobj fermi_drm_driver
     sfield fermi_drm_driver, OFF_DDRV_PRIME_SG,  dq drm_gem_shmem_prime_import_sg_table
     sfield fermi_drm_driver, OFF_DDRV_DUMB,      dq drm_gem_shmem_dumb_create
     sfield fermi_drm_driver, OFF_DDRV_MAJ,       dd 6
-    sfield fermi_drm_driver, OFF_DDRV_MIN,       dd 1
+    sfield fermi_drm_driver, OFF_DDRV_MIN,       dd 2
     sfield fermi_drm_driver, OFF_DDRV_PATCH,     dd 0
     sfield fermi_drm_driver, OFF_DDRV_NAME,      dq str_drm_name
     sfield fermi_drm_driver, OFF_DDRV_DESC,      dq str_drm_desc

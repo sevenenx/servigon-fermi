@@ -79,6 +79,8 @@ def test_offline_mock_and_gates() -> None:
     print("[PASS] Gate P1 (Quiesced PowerMizer 75/68C Hysteresis, VRAM-Hole Guard, Unint DMA-Wait & Fence Parity)")
     run([sys.executable, "-B", "tests/test_v61_features.py"])
     print("[PASS] Gate V61 (HW VBlank IRQ, Double-Buf EVO + FB DMA, 4x4 TN/Beta SGEMM, Batch, RPM & TELEM_V1)")
+    run([sys.executable, "-B", "tests/test_v62_hardening.py"])
+    print("[PASS] Gate V62 (Fail-Closed Daemon Clash Guard, Self-Healing Fence-PTE/Ch0 & 0600 BAR0 Lockdown)")
     run([sys.executable, "-B", "tests/test_v51_chaos_events.py"])
     print("[PASS] Chaos suite C1-C7 (mock) + 22/22 standalone Ring-0 + ALL Ring-0 gates")
 

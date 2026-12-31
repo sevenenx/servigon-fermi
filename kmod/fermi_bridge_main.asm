@@ -20,6 +20,9 @@ extrn fermi_pm_runtime_suspend
 extrn fermi_pm_runtime_resume
 extrn fermi_rpm_probe_init
 extrn fermi_rpm_remove_fini
+extrn pfifo_heal_pte_ch0_cold
+extrn mutex_lock
+extrn mutex_unlock
 extrn __kmalloc_noprof
 extrn kfree
 extrn mutex_init_generic
@@ -72,7 +75,7 @@ klobj str_kms_skip
     db 'fermi_bridge: DRM/KMS init skipped (pure /dev/fermi0 mode)', 10, 0
 kendobj str_kms_skip
 klobj str_ready
-    db 'fermi_bridge v6.1 ready (/dev/fermi0 + /dev/dri/renderD*, 100%% FASM2, KMS=%d, EVO=%d, MSI=%d irq=%d, HW-VBL, DB-EVO, RPM, 40b DMA)', 10, 0
+    db 'fermi_bridge v6.2 ready (/dev/fermi0 + /dev/dri/renderD*, 100%% FASM2, KMS=%d, EVO=%d, MSI=%d irq=%d, HW-VBL, DB-EVO, RPM, SELF-HEAL, 40b DMA)', 10, 0
 kendobj str_ready
 
 align 8

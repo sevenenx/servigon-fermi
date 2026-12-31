@@ -37,6 +37,7 @@ extrn fermi_vram_release_ctx
 extrn fermi_irq_read
 extrn fermi_irq_poll
 extrn fermi_dma_mmap
+extrn capable
 
 section '.rodata' align 8
 kobj fermi_fops

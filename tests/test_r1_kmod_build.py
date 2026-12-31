@@ -19,7 +19,7 @@ ABI_PROBE_C = r"""
 #include <stddef.h>
 #include "fermi_bridge_abi.h"
 int main(void) {
-    if (FERMI_BRIDGE_ABI_VER != 0x00060100U) return 1;
+    if (FERMI_BRIDGE_ABI_VER != 0x00060200U) return 1;
     if (FERMI_BRIDGE_MAX_GTT != (512ULL << 20)) return 2;
     if (sizeof(struct fermi_bridge_info) != 88) return 3;
     if (sizeof(struct fermi_dma_alloc) != 40) return 4;
@@ -40,7 +40,7 @@ int main(void) {
     if ((unsigned long)DRM_IOCTL_FERMI_GPU_STAT != 0x80606446UL) return 19;
     if (sizeof(struct fermi_telem_v1) != 88 || (unsigned long)FERMI_IOC_TELEM_V1 != 0x80584610UL) return 20;
     if ((unsigned long)DRM_IOCTL_FERMI_TELEM_V1 != 0x80586447UL) return 21;
-    printf("ABI_OK v6.1(16+8 ioctls) info=%zu submit=%zu uptr=%zu stat=%zu telem=%zu\n",
+    printf("ABI_OK v6.2(16+8 ioctls) info=%zu submit=%zu uptr=%zu stat=%zu telem=%zu\n",
            sizeof(struct fermi_bridge_info), sizeof(struct fermi_submit_req),
            sizeof(struct fermi_userptr_dma), sizeof(struct fermi_gpu_stat),
            sizeof(struct fermi_telem_v1));

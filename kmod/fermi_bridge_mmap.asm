@@ -15,6 +15,7 @@ extrn pgprot_writecombine
 extrn cachemode2protval
 extrn cc_mkdec
 extrn remap_pfn_range
+extrn capable
 
 section '.text' executable align 16
 
@@ -121,6 +122,10 @@ kfunc fermi_dma_mmap
 .map_bar1:
     mov r15d, 1                 ; bar = 1 (NEVER BAR3!)
 .do_bar:
+    mov edi, 21                 ; CAP_SYS_ADMIN required for raw BAR0/BAR1 mmap under Ring-0!
+    call PLT.capable
+    test al, al
+    jz .eperm
     mov rax, [rbx + FCTX_FDEV]
     mov rax, [rax + FDEV_PDEV]
     imul rcx, r15, SZ_RESOURCE
@@ -156,6 +161,9 @@ kfunc fermi_dma_mmap
     shr rdx, 12
     mov rcx, r14
     call PLT.remap_pfn_range
+    jmp .ret
+.eperm:
+    mov eax, -EPERM
     jmp .ret
 .enoent:
     mov eax, -ENOENT

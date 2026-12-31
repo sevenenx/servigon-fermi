@@ -97,18 +97,30 @@ klfunc fermi_ioctl
     call PLT.fermi_dmabuf_ioctl_export
     jmp .ret
 .ioc_irq_ctl:
+    mov [rsp + 8], rax
+    mov edi, 21                 ; CAP_SYS_ADMIN required for raw global IRQ_CTL!
+    call PLT.capable
+    test al, al
+    jz .eperm
     mov rdi, rsp
-    mov rsi, rax
+    mov rsi, [rsp + 8]
     mov edx, SZ_UAPI_IRQ_CTL
     call PLT._copy_from_user
     test rax, rax
     jnz .efault
+    mov rdi, [rbx + FCTX_FDEV]
+    cmp dword [rsp + UICTL_ENABLE], 0
+    jne .irq_set
+    cmp dword [rdi + FDEV_CLIENTS], 1
+    ja .ebusy                   ; never disarm MSI while other clients or HW VBlank active!
+    cmp dword [rdi + FDEV_VBL_MASK], 0
+    jne .ebusy
+.irq_set:
     xor esi, esi
     cmp dword [rsp + UICTL_ENABLE], 0
     setne sil
     mov [rbx + FCTX_ARMED], esi
     mov edx, [rsp + UICTL_MASK]
-    mov rdi, [rbx + FCTX_FDEV]
     call PLT.fermi_bridge_irq_set
     movsxd rax, eax
     jmp .ret
@@ -154,6 +166,12 @@ klfunc fermi_ioctl
     mov rdi, [rbx + FCTX_FDEV]
     mov rsi, rax
     call PLT.fermi_ioctl_telem_v1
+    jmp .ret
+.eperm:
+    mov rax, -EPERM
+    jmp .ret
+.ebusy:
+    mov rax, -EBUSY
     jmp .ret
 .efault:
     mov rax, -EFAULT

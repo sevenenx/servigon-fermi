@@ -53,6 +53,7 @@ else
 cat > "$UNIT_FILE" <<EOF
 [Unit]
 Description=Fermi-Servigon GF108M Fallback GPU Daemon (v5.x compat)
+ConditionPathExists=!/dev/fermi0
 After=graphical-session.target
 
 [Service]
@@ -80,7 +81,7 @@ if [[ \$# -lt 1 ]]; then
     exit 2
 fi
 SOCK="\${FERMI_SOCK:-/tmp/fermi_drv.sock}"
-if ! "$DIST/fermi-smi" --sock "\$SOCK" --json >/dev/null 2>&1; then
+if [[ ! -c /dev/fermi0 ]] && ! "$DIST/fermi-smi" --sock "\$SOCK" --json >/dev/null 2>&1; then
     if command -v systemctl >/dev/null 2>&1 && [[ -f "$UNIT_FILE" ]]; then
         systemctl --user restart fermi-daemon.service >/dev/null 2>&1 || true
     fi
@@ -146,7 +147,7 @@ libdir=\${prefix}/dist
 includedir=\${prefix}/include
 Name: servigon-fermi
 Description: Unofficial Driver for NVIDIA Fermi GF108M (Full Ring-0 Pure FASM2)
-Version: 6.1.0
+Version: 6.2.0
 Libs: -L\${libdir} -Wl,-rpath,\${libdir} -lfermi
 Cflags: -I\${includedir}
 EOF

@@ -61,12 +61,29 @@ klfunc fermi_remove
 kendfunc fermi_remove
 
 klfunc fermi_pm_resume
-    mov rdi, [rdi + OFF_DEV_DRVDATA]
-    test rdi, rdi
+    push rbx
+    sub rsp, 8
+    mov rbx, [rdi + OFF_DEV_DRVDATA]
+    test rbx, rbx
     jz .ok
+    mov rdi, rbx
     call PLT.fermi_kms_resume
+    mov rax, [rbx + FDEV_BAR0]
+    test rax, rax
+    jz .ok
+    cmp dword [rax], 0xFFFFFFFF ; skip compute heal if GPU is in D3cold
+    je .ok
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_lock
+    mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF
+    mov rdi, rbx
+    call PLT.pfifo_heal_pte_ch0_cold
+    lea rdi, [rbx + FDEV_PFIFO_LOCK]
+    call PLT.mutex_unlock
 .ok:
     xor eax, eax
+    add rsp, 8
+    pop rbx
     kret
 kendfunc fermi_pm_resume
 

@@ -45,28 +45,7 @@ klfunc pfifo_ring_nl
     jmp .put_ok
 kendfunc pfifo_ring_nl
 
-; static void pfifo_recover_nl(rbx=fdev) - Ring-0 watchdog soft-reset
-klfunc pfifo_recover_nl
-    mov r8, [rbx + FDEV_BAR0]
-    test r8, r8
-    jz .done
-    mov dword [r8 + 0x040108], 0xFFFFFFFF       ; ack PBDMA0_INTR_0
-    mov dword [r8 + NV_PFIFO_INTR], 0xFFFFFFFF
-    mov dword [r8 + 0x400100], 0xFFFFFFFF       ; ack PGRAPH stall intr (e.g. illegal class)
-    cmp dword [rbx + FDEV_MSI_EN], 0
-    je .cnt
-    mov rdi, rbx
-    mov esi, 1
-    xor edx, edx
-    call PLT.fermi_bridge_irq_set
-.cnt:
-    mov dword [rbx + FDEV_IB_PUT], 0xFFFFFFFF ; re-sync HW IB_PUT after recovery
-    mov rax, [rbx + FDEV_FENCE_SEQ]
-    mov [rbx + FDEV_COMP_SEQ], rax ; clear abandoned fence so next submit & PM idle recover cleanly
-    inc dword [rbx + FDEV_RESET_CNT]
-.done:
-    kret
-kendfunc pfifo_recover_nl
+; (pfifo_recover_nl moved to fermi_bridge_pfifo_p4.inc with self-healing fence-PTE + Ch0!)
 
 ; long fermi_pfifo_run_m2mf(fdev, src_va, dst_va, bytes) -> >=0 gpu_ns, <0 err
 kfunc fermi_pfifo_run_m2mf
@@ -179,6 +158,7 @@ kfunc fermi_pfifo_run_m2mf
     sub rax, [r8 + 8]
     jmp .ret
 .tmo:
+    mov rdi, rbx
     call pfifo_recover_nl
     mov rax, -ETIMEDOUT
     jmp .ret

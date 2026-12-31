@@ -17,6 +17,7 @@ extrn fermi_vram_rd32
 extrn fermi_vram_wr32
 extrn fermi_vram_zero
 extrn fermi_vram_flush
+extrn capable
 
 section '.text' executable align 16
 
@@ -46,6 +47,14 @@ kfunc fermi_ioctl_pramin
     mov eax, [rsp + UPRAM_OP]
     cmp eax, 3
     ja .einval
+    test eax, eax               ; op==0 (RD32 read-only) allowed; WR32/WR64/ZERO_4K root-only!
+    jz .op_ok
+    mov edi, 21                 ; CAP_SYS_ADMIN
+    call PLT.capable
+    test al, al
+    jz .eperm
+    mov eax, [rsp + UPRAM_OP]
+.op_ok:
     mov edx, 4
     cmp eax, 2
     jne .chk_z
@@ -120,6 +129,9 @@ kfunc fermi_ioctl_pramin
     jnz .efault
 .ok:
     xor eax, eax
+    jmp .ret
+.eperm:
+    mov rax, -EPERM
     jmp .ret
 .enodev:
     mov rax, -ENODEV

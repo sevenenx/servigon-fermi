@@ -125,7 +125,9 @@ FDEV_DISP_DMA_OK  = FDEV_VBL_CNT + 8
 FDEV_FB_BACK      = FDEV_DISP_DMA_OK + 4        ; 2 x u32 back-buffer index (0=A, 1=B)
 FDEV_FB_PDIRTY    = FDEV_FB_BACK + 8            ; 2 x 256B prev-frame dirty-row bitmap
 FDEV_COMPUTE_OWNER = ((FDEV_FB_PDIRTY + 512 + 7) and (not 7)) ; exclusive Ring-0 Ch0 compute ctx
-SZ_FERMI_DEV      = FDEV_COMPUTE_OWNER + 8
+FDEV_CH0_BIND     = FDEV_COMPUTE_OWNER + 8    ; u32: cold-boot NV_PFIFO_CH_BASE (0x003000) snapshot
+FDEV_PTE_HEAL_CNT = FDEV_CH0_BIND + 4         ; u32: self-healed fence-PTE / Ch0 mismatches
+SZ_FERMI_DEV      = FDEV_PTE_HEAL_CNT + 4
 
 ; --- struct fermi_head_ctx ---
 HEAD_CRTC         = 0

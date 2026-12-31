@@ -85,7 +85,7 @@ def check_offline(lines: list[str]) -> None:
     # 5. libfermi.so v6.1 ABI exports, fermi_has_cap() & null guards
     lib = ctypes.CDLL(str(DIST / "libfermi.so"))
     lib.fermi_abi_version.restype = ctypes.c_uint32
-    assert lib.fermi_abi_version() == 0x00060100
+    assert lib.fermi_abi_version() == 0x00060200
     lib.fermi_has_cap.argtypes, lib.fermi_has_cap.restype = [ctypes.c_char_p], ctypes.c_int
     all_caps = b"ring0,sgemm_rect_tn,sgemm_rect_beta,sgemm_rect_4x4,batch_async,userptr_safe,runtime_pm,telem_v1,hw_vblank,double_buf_evo,therm_cap,disp_dma,exclusive_compute"
     assert lib.fermi_has_cap(all_caps) == 1
@@ -100,7 +100,7 @@ def check_offline(lines: list[str]) -> None:
     lib.fermi_launch_batch.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p]
     assert lib.fermi_launch_batch(None, None, 0, None) == -22
     assert hasattr(lib, "fermi_launch_async")
-    lines.append("[PASS 5/7] libfermi.so v6.1 ABI (abi=0x00060100, 12/12 caps, batch, telem_v1, builtin loader)")
+    lines.append("[PASS 5/7] libfermi.so v6.2 ABI (abi=0x00060200, 12+ v6.1 caps, batch, telem_v1, builtin loader)")
 
     # 6. dist/fermi_uapi.h & Pure-FASM2 dist/fermi_uapi.inc
     uh, ui = DIST / "fermi_uapi.h", DIST / "fermi_uapi.inc"

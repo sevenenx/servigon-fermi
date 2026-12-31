@@ -34,6 +34,16 @@ extrn __udelay
 extrn fermi_bridge_irq_set
 extrn fermi_pm_boost_turbo_locked
 extrn fermi_compute_claim_nl
+extrn fermi_mmu_tlb_flush_ch0
+extrn _dev_warn
+
+section '.rodata' align 8
+klobj str_rec_mismatch
+    db 'fermi_bridge: WARNING: Ch0/fence PTE mismatch detected on recovery, restored (resets=%u)', 10, 0
+kendobj str_rec_mismatch
+klobj str_rec_wdog
+    db 'fermi_bridge: WARNING: PFIFO watchdog recovery #%u (fence PTE refreshed)', 10, 0
+kendobj str_rec_wdog
 
 section '.text' executable align 16
 

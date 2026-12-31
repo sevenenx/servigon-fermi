@@ -1,10 +1,10 @@
-# Detailed Release History, Memory Breakdown & Live GF108M Benchmark Ledger (`v4.2` → `v6.1.0`)
+# Detailed Release History, Memory Breakdown & Live GF108M Benchmark Ledger (`v4.2` → `v6.2.0`)
 
 > **Living Engineering Ledger:** Every release logs verified live GF108M silicon telemetry (`ThinkPad T530`, PCI `0000:01:00.0`, `[10de:0def]`, 2 SMs / 96 cores, `Linux 7.0.0-56-generic`, dual `1920×1200@60 Hz` DisplayPort, `0 % nouveau`, `0` blobs, `0` BAR3) across RAM footprint, ELF section sizes, lock architecture, latency, DMA throughput, 3D/compute FPS/GFLOPS, thermal idle, and permanent regression gates.
 
 ---
 
-## 1. Codebase, Binary & Kernel-Module Evolution (`v4.2` → `v6.1.0`)
+## 1. Codebase, Binary & Kernel-Module Evolution (`v4.2` → `v6.2.0`)
 
 | Version | Date / Tag / Commit | Diff vs Prev | `kmod/` Units | `sm_21` Kernels | Source Files | IOCTLs (`fermi0` + `DRM`) | `.ko` Disk Size & SHA-256 Prefix | Ring-0 `.text` / Funcs / Insns |
 |---|---|---|---:|---:|---:|---:|---|---|
@@ -15,7 +15,8 @@
 | **`v6.0.1`** | `2026-12-27` (`v6.0.1`, `17d5c06`) | `19` files (`+347 / -72`) | `0` `.c` / `27` `.asm` (`+33` `.inc`) | `33` | `690` | `15 + 7` | `262,696 B` (`ee899964`) | `+1,480 B` (Gate D8 wake/DRM guard) |
 | **`v6.0.2`** | `2026-12-29` (`v6.0.2`, `009017f`) | `57` files (`+585 / -166`) | `0` `.c` / `27` `.asm` (`+34` `.inc`) | `33` | `692` | `15 + 7` | `264,816 B` (`6964e656`) | `+2,120 B` (`pm_idle` + 91 ABI fixes) |
 | **`v6.0.3`** | `2026-12-29` (`v6.0.3`, `cd3c2d5`) | `17` files (`+455 / -377`) | `0` `.c` / `27` `.asm` (`+34` `.inc`) | `33` | `692` | `15 + 7` | `265,624 B` (`ecacc51a`) | `47,245 B` `.text`, `127` funcs, `7,887` insns |
-| **`v6.1.0`** | `2026-12-31` (`v6.1.0`) | `63` files (HW VBlank, DB-EVO, 4K-SPT DMA, `4×4` SGEMM, `TELEM_V1`, `-EBUSY`) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `714` | **`16 + 8`** | **`275,200 B`** (`88f27d04`) | **`52,105 B` `.text`, `139` funcs** |
+| **`v6.1.0`** | `2026-12-31` (`v6.1.0`, `22068a5`) | `63` files (HW VBlank, DB-EVO, 4K-SPT DMA, `4×4` SGEMM, `TELEM_V1`, `-EBUSY`) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `714` | **`16 + 8`** | **`275,200 B`** (`88f27d04`) | **`52,105 B` `.text`, `139` funcs** |
+| **`v6.2.0`** | `2026-12-31` (`v6.2.0`) | `38` files (0600 BAR0/1, `CAP_SYS_ADMIN` doors, `exit 78` clash guard, PTE/Ch0 self-heal, S3 resume) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `716` | **`16 + 8`** | **`276,560 B`** (`cff4ce2b`) | **`140` funcs (`0` fastpath BAR0 reads)** |
 
 ---
 
@@ -33,6 +34,7 @@
 | **`v6.0.2`** | **`0`** | **`48.0 KiB`** (`49,152 B`, `12` pages) | `38 KiB` + `4 KiB` fence | **`0 KiB`** | **`0 KiB`** | **`0 KiB`** (zero-copy pin) | **`48.0 KiB` mod** (`90 KiB` incl. heap) | **`~95 KiB` total** |
 | **`v6.0.3`** | **`0`** | **`48.0 KiB`** (`49,152 B`, `12` pages, `initsize=0`) | `38 KiB` + `4 KiB` fence | **`0 KiB`** | **`0 KiB`** | **`0 KiB`** (zero-copy pin) | **`48.0 KiB` mod** (`90 KiB` incl. heap) | **`~95 KiB` total** (**`25×–360×` less** than `v5.1`!) |
 | **`v6.1.0`** | **`0`** | **`52.0 KiB`** (`53,248 B`, `13` pages, `initsize=0`) | `38 KiB` + `4 KiB` fence | **`0 KiB`** | **`0 KiB`** | **`0 KiB`** (zero-copy pin) | **`52.0 KiB` mod** (`94 KiB` incl. heap) | **`~99 KiB` total** (`6.77×` less than `v5.1` idle) |
+| **`v6.2.0`** | **`0`** | **`52.0 KiB`** (`53,248 B`, `13` pages, `initsize=0`) | `38 KiB` + `4 KiB` fence | **`0 KiB`** | **`0 KiB`** | **`0 KiB`** (zero-copy pin) | **`52.0 KiB` mod** (`94 KiB` incl. heap) | **`~99 KiB` total** (`6.77×` less than `v5.1` idle) |
 
 *Exact `v6.0+` internal kernel heap (`38 KiB` fixed, allocated once in `fermi_r0_res_init`, freed in `fermi_r0_res_fini`):*
 `16 KiB` pushbuffer bounce (`FDEV_PB_BUF`) + `8 KiB` `struct page*` array (`FDEV_UPTR_PAGES`, `1024 × 8 B`) + `8 KiB` PCIe DMA address array (`FDEV_UPTR_DMAS`, `1024 × 8 B`) + `6 KiB` VRAM allocator slot table (`FDEV_VRAM_SLOTS`, `256 × 24 B`) + `4 KiB` coherent host-RAM PTIMER/fence page (`0x7FBFF000`).
@@ -110,9 +112,13 @@
   5. **Signal-safe userptr DMA wait:** Switched `fermi_fence_wait_seq` to bounded `TASK_UNINTERRUPTIBLE` (`K_TASK_UNINT=2`, `<= 2000 ms`) and `fermi_bridge_isr` wakeup to `TASK_NORMAL (3)` so pinned host pages are never unpinned mid-DMA.
 - **Permanent guard:** Expanded `Gate P1` to `9/9` offline invariants + `--soak` (`272 MiB` cross-gap VRAM + 15 s DMA soak).
 
-### `v6.0.3` → `v6.1.0` (`2026-12-31`, **Latest**) — Tear-Free HW VBlank, 4 KiB SPT Display DMA, `2.68×` Rect SGEMM & Multi-Process `-EBUSY`
+### `v6.0.3` → `v6.1.0` (`2026-12-31`, `22068a5`) — Tear-Free HW VBlank, 4 KiB SPT Display DMA, `2.68×` Rect SGEMM & Multi-Process `-EBUSY`
 - **What changed:** Added real GF108M `NV_PDISP` HW VBlank MSI IRQ + `35 ms` `hrtimer` liveness watchdog + HPD-bounce safe `fermi_crtc_enable`, double-buffered EVO page flips (`FB_A ↔ FB_B`) + `4 KiB SPT` (`Ch0 PDE[11]`, fail-closed `LPT==0 && SPT==1`) `0x9039` display FB DMA (`10×–20×` faster drags, `0` tearing/fringes), `sgemm_rect4x4_sm21` (`2.68×` faster at `66.2 GFLOPS` with full `NN/NT/TN/TT + bias + beta=1`), `fermi_launch_batch` (`1.26×`), exclusive Ring-0 compute owner (`FDEV_COMPUTE_OWNER` -> `-EBUSY` for 2nd concurrent compute process while 100 Hz telemetry stays live), per-FD `SIGKILL` boost cleanup (immediate `17 MHz` drop), balanced PCIe Runtime-PM (`0` `dmesg` warnings), versioned `FERMI_IOC_TELEM_V1`, and `dist/fermi_uapi.h` / `fermi_uapi.inc`.
 - **Permanent guard:** Added mandatory `Gate V61` (`tests/test_v61_features.py`, `7/7` offline + `5/5` live silicon).
+
+### `v6.1.0` → `v6.2.0` (`2026-12-31`, **Latest**) — Defense-in-Depth BAR0 Lockdown, Closed `v5.x` Kernel Doors & Self-Healing Ring-0 Recovery (`Gate V62`)
+- **What changed:** Closed all remaining legacy `v5.x` unprivileged doors: locked PCI `resource0`/`resource1`/`resource1_wc`/`resource3` strictly to `0600 root:root`; gated raw `BAR0`/`BAR1` `mmap()`, `FERMI_IOC_PRAMIN_OP` writes (`WR32`/`WR64`/`ZERO_4K`, keeping `RD32` open), and `FERMI_IOC_IRQ_CTL` behind `capable(CAP_SYS_ADMIN)` (`-EPERM`); restricted `sudoers` `NOPASSWD` strictly to read-only helpers; added fail-closed `exit 78` Ring-0 collision guards to both `fermi-daemon` (`0.88 ms`) and `fermi-devinit` plus `ConditionPathExists=!/dev/fermi0`; added `pfifo_heal_pte_ch0_cold` (cold-only, `0` fastpath BAR0 reads) to restore fence PTE (`0x7FBFF000`) + TLB flush + `Ch0` (`0x003000`) + `_dev_warn` on watchdog recovery and `fermi_pm_resume` S3 wake.
+- **Live GF108M silicon proof (`2026-12-31`):** `Gate V62` (`8/8` offline + `3/3` hostile `--live`), `Gate V61` (`7/7 + 5/5`), `Gate D8` (`6/6 + live`), `Gate P1` (`9/9 + live`), `bench_v60_vs_v51.py` (`9.12 µs` sync, `3.75 µs` async, `1,839.8 / 1,793.5 MB/s` H2D/D2H, `52.0 KiB` kmod RAM, `bit_exact=PASS`, `2.40×` `256³` `4×4` SGEMM, `1.33×` `fermi_launch_batch`), `627` launches / `470` DMAs / `956` MSI IRQs, **`Resets: 0`**, **`17 MHz / 52–55 °C` idle**.
 
 ---
 

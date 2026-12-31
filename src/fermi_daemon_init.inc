@@ -2,6 +2,62 @@
 ; fermi_daemon_init.inc - One-Time GF108M Hardware & Persistent Channel Setup
 ; =============================================================================
 
+SYS_READLINK    = 89
+EX_CONFIG       = 78
+
+; fd_check_ring0_collision() - FAIL-CLOSED guard BEFORE opening BAR0/BAR1!
+; Refuses to touch BAR0/Ch0 (exit 78, 0 MMIO writes) if Ring-0 fermi_bridge v6.x
+; is already active (/dev/fermi0 cap 0x20 OR PCI 01:00.0 bound to fermi_bridge).
+; Skipped in offline mock mode (r15d == 0) & cold-boot Step 2.5 (uio_pci_generic).
+fd_check_ring0_collision:
+    test r15d, r15d
+    jz .ok
+    mov eax, SYS_OPEN
+    lea rdi, [s_dev_fermi0]
+    xor esi, esi                             ; O_RDONLY
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .chk_sysfs
+    push rax
+    mov edi, eax
+    mov esi, FERMI_IOC_INFO
+    lea rdx, [gtt_io_buf]
+    mov eax, SYS_IOCTL
+    syscall
+    mov rcx, rax
+    pop rdi
+    push rcx
+    mov eax, SYS_CLOSE
+    syscall
+    pop rcx
+    test rcx, rcx
+    jnz .chk_sysfs
+    test dword [gtt_io_buf + 48], 0x20       ; FERMI_BRIDGE_CAP_RING0_ENGINE?
+    jnz .clash
+.chk_sysfs:
+    mov eax, SYS_READLINK
+    lea rdi, [s_pci_drv_link]
+    lea rsi, [gtt_io_buf]
+    mov edx, 127
+    syscall
+    cmp rax, 12
+    jl .ok
+    lea r8, [gtt_io_buf + rax]
+    mov rcx, 0x72625f696d726566              ; "fermi_br" (LE)
+    cmp qword [r8 - 12], rcx
+    jne .ok
+    cmp dword [r8 - 4], 0x65676469           ; "idge" (LE)
+    je .clash
+.ok:
+    ret
+.clash:
+    lea rdi, [s_r0_clash]
+    call io_eputs
+    mov edi, EX_CONFIG
+    mov eax, SYS_EXIT
+    syscall
+
 ; fd_bridge_probe_early() - open /dev/fermi0 BEFORE fd_map_240m so PRAMIN uses
 ; Ring-0 mutex-locked FERMI_IOC_PRAMIN_OP (bit 3) with ZERO 0x1700 KMS race!
 fd_bridge_probe_early:
@@ -51,6 +107,7 @@ fd_init_hw:
     mov r12, rdi
     mov r13, rsi
     mov r15d, edx
+    call fd_check_ring0_collision            ; NEVER open BAR0/BAR1 if Ring-0 v6.x is active!
     mov rdi, r12
     mov esi, NV_BAR0_FULL_SIZE
     lea rdx, [hal_ctx]

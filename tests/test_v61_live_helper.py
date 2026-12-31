@@ -61,7 +61,7 @@ def run_live_v61(root: Path, lines: list[str]) -> None:
     assert ctx, "fermi_open(None) failed"
     t0 = _TelemV1()
     assert lib.fermi_telem_v1(ctx, ctypes.byref(t0)) == 0
-    assert t0.struct_size == 88 and t0.abi_version == 0x00060100
+    assert t0.struct_size == 88 and t0.abi_version >= 0x00060100
     # 0. Verify Ch0 PDE[11] is unswizzled 4 KiB FULL SPT (LPT bit0 == 0, SPT bit32 == 1) & userptr bounds
     fd0 = os.open("/dev/fermi0", os.O_RDWR)
     try:

@@ -1,4 +1,4 @@
-# Unofficial Driver for NVIDIA Fermi (fermi_driver v6.1 — Full Ring-0)
+# Unofficial Driver for NVIDIA Fermi (fermi_driver v6.2 — Full Ring-0)
 
 An independent, from-scratch open-source GPU driver stack for **NVIDIA Fermi-architecture GPUs (`GF108` / `NVS 5400M`, `sm_21`)** on **Linux 7.x**, written **100 % in pure hand-crafted FASM2 assembly** across **Full Ring-0** (`kmod/fermi_bridge.ko`, `29` `.asm` modules, `0 .c` files, `0` Linux 7.0 `objtool` warnings, `0 BAR3`), **all Ring-3 drop-in `.so` libraries & CLI tools** (`0` driver `.c` files, `0 RWX`, `0 AVX2`), and **33 native GF108M `sm_21` SASS GPU kernels** — zero `nouveau`, zero proprietary blobs, **zero `fermi-daemon` background process**, tear-free **hardware `NV_PDISP` VBlank MSI IRQ + double-buffered EVO + `0x9039` display FB DMA**, and native **`/dev/dri/renderD*`** (`DRM_RENDER_ALLOW`) + **`/dev/fermi0`** support.
 
@@ -22,11 +22,11 @@ Verified live on ThinkPad T530 hardware (`10de:0def`, 2 SMs / 96 cores, 512 MiB 
 
 ---
 
-## Key Capabilities (`v6.1` Full Ring-0 Architecture)
+## Key Capabilities (`v6.2` Full Ring-0 Architecture)
 
 | Subsystem | Implementation | Verified Live Result (`GF108M`, Linux `7.0.0-56`) |
 |---|---|---|
-| **Full Ring-0 Kernel Driver** | 100% Pure FASM2 `kmod/fermi_bridge.ko` (`29` `.asm` modules, `0 .c`, `depends: ""`) | `16` `/dev/fermi0` + `8` `/dev/dri/renderD*` (`DRM_RENDER_ALLOW`) ioctls (incl. `FERMI_IOC_TELEM_V1`), coherent host-RAM fence (`0x7FBFF000`), per-FD `432 MiB` gap-safe linear VRAM (`+48 MiB` tiled = `480 MiB` mapped, `SIGKILL` auto-reclaim), `0 BAR3`, `0` `objtool` warnings |
+| **Full Ring-0 Kernel Driver** | 100% Pure FASM2 `kmod/fermi_bridge.ko` (`29` `.asm` modules, `0 .c`, `depends: ""`) | `16` `/dev/fermi0` + `8` `/dev/dri/renderD*` (`DRM_RENDER_ALLOW`) ioctls (incl. `FERMI_IOC_TELEM_V1`), self-healing coherent host-RAM fence (`0x7FBFF000`) & Ch0 (`0x003000`) recovery with `dmesg` diagnostics, fail-closed daemon collision guard (`exit 78`) + root-only `0600` PCI BAR lockdown, per-FD `432 MiB` gap-safe linear VRAM (`+48 MiB` tiled = `480 MiB` mapped, `SIGKILL` auto-reclaim), `0 BAR3`, `0` `objtool` warnings |
 | **Zero-Copy Userptr DMA** | Ring-0 `pin_user_pages_fast()` + 40-bit `dma_map_page_attrs()` + `0x9039` M2MF | **`1,901.7 / 1,907.4 MB/s`** H2D/D2H (`bit_exact=PASS`), `NV90C0_MEM_BARRIER (0x1011)`, `TASK_UNINTERRUPTIBLE` DMA-safe fence wait, unmapped-hole & display-VA isolation, `0` PRAMIN touch |
 | **Tear-Free Dual DisplayPort** | Hardware `NV_PDISP` VBlank MSI IRQ + Double-Buffered EVO `0x857D` (`FB_A`/`FB_B`) + Hybrid `0x9039` FB DMA (`0 BAR3`) + Gate D8 | Dual `1920×1200@59.95 Hz` (`DP-2`/`SOR2` + `DP-3`/`SOR3`), `4× 1.62G` LT, VBlank-armed page flips, live HPD power-cycle wake (`OFF -> ON`), DRM master-hijack guard, quiesced XBAR scanout clk guard, `0` tearing/stripes |
 | **Ring-0 PowerMizer & RPM** | Kernel `fermi_bridge_pm.asm` + `fermi_pm_idle_poll` (`system_unbound_wq`) + display-safe PCIe Runtime-PM (Gate P1) | Strict `PFIFO_LOCK→drain→PM_LOCK` on every PLL/Vcore change, configurable **`7 °C` thermal hysteresis** (`fermi_set_therm_cap`, default `75/68 °C`), immediate `SIGKILL` boost-release to `17 MHz / 0.84 V`, auto `1575 → 540 (2s) → 17 MHz (4s)` |

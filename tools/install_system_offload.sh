@@ -15,7 +15,7 @@ VDP_DST="/usr/lib/x86_64-linux-gnu/vdpau/libvdpau_fermi.so.1"
 FF_WRAP="/usr/local/bin/fermi-firefox"
 
 status_report() {
-    echo "=== Fermi 6.0 System Offload Status ==="
+    echo "=== Fermi 6.2 System Offload Status ==="
     for p in "$VK_ICD" "$VA_DST" "$VDP_DST" "$FF_WRAP"; do
         if [[ -e "$p" || -L "$p" ]]; then
             echo "  [INSTALLED] $p"

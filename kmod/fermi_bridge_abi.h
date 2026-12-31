@@ -10,7 +10,7 @@
 #include <sys/ioctl.h>
 #endif
 
-#define FERMI_BRIDGE_ABI_VER       0x00060100U
+#define FERMI_BRIDGE_ABI_VER       0x00060200U
 #define FERMI_BRIDGE_MAX_BUFS      64U
 #define FERMI_BRIDGE_MAX_ALLOC     (128ULL * 1024ULL * 1024ULL)
 #define FERMI_BRIDGE_MAX_GTT       (512ULL * 1024ULL * 1024ULL)

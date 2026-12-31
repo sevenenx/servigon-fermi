@@ -8,6 +8,8 @@ s_wdog  db 'fermi-daemon: WATCHDOG channel-0 soft-reset', 10, 0
 s_err   db 'fermi-daemon: FAIL code=', 0
 s_nl    db 10, 0
 s_dev_fermi0 db '/dev/fermi0', 0
+s_pci_drv_link db '/sys/bus/pci/devices/0000:01:00.0/driver', 0
+s_r0_clash   db 'fermi-daemon: FATAL: Ring-0 fermi_bridge v6.x active (/dev/fermi0 cap 0x20); refusing to touch BAR0/Ch0!', 10, 0
 s_shm_name   db 'fermi_ring', 0
 
 align 8

@@ -48,8 +48,8 @@ def check_offline(lines: list[str]) -> None:
     assert "fermi_pm_idle_start" in _fn(dump, "fermi_r0_res_init") and "fermi_pm_idle_stop" in _fn(dump, "fermi_r0_res_fini")
     lines.append("[PASS 2/9] fermi_pm_idle_start/stop wired into fermi_r0_res_init/fini")
     # 3. Cold-boot fence parity (16 == 16) + watchdog recovery sync
-    v3, p2 = (ROOT / "kmod" / "fermi_bridge_vram_alloc_p3.inc").read_text(), (ROOT / "kmod" / "fermi_bridge_pfifo_p2.inc").read_text()
-    assert "mov qword [rbx + FDEV_FENCE_SEQ], 16" in v3 and "mov qword [rbx + FDEV_COMP_SEQ], 16" in v3 and "mov [rbx + FDEV_COMP_SEQ], rax" in p2
+    v3, p4 = (ROOT / "kmod" / "fermi_bridge_vram_alloc_p3.inc").read_text(), (ROOT / "kmod" / "fermi_bridge_pfifo_p4.inc").read_text()
+    assert "mov qword [rbx + FDEV_FENCE_SEQ], 16" in v3 and "mov qword [rbx + FDEV_COMP_SEQ], 16" in v3 and "mov [rbx + FDEV_COMP_SEQ], rax" in p4
     lines.append("[PASS 3/9] Cold-boot FDEV_COMP_SEQ==FDEV_FENCE_SEQ==16 & pfifo_recover_nl sync")
     # 4. 75/68C thermal hysteresis + quiesced boost inside PFIFO_LOCK
     pm_src = (ROOT / "kmod" / "fermi_bridge_pm.asm").read_text()

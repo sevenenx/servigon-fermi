@@ -3,12 +3,13 @@
 #define FERMI_BRIDGE_ABI_V61_H
 
 #define FERMI_BRIDGE_CAP_HW_VBLANK    0x80U
+#define FERMI_BRIDGE_CAP_SELF_HEAL    0x100U
 #define FERMI_PM_CMD_SET_THERM_CAP    4U
 
 /* Versioned lock-minimal telemetry snapshot (88 bytes, /dev/fermi0 & renderD*) */
 struct fermi_telem_v1 {
 	uint32_t struct_size;        /* 88 */
-	uint32_t abi_version;        /* 0x00060100U */
+	uint32_t abi_version;        /* 0x00060200U */
 	uint32_t therm_c;            /* live PTHERM C */
 	uint32_t mhz;                /* current GPC2 MHz (17 / 540 / 1575) */
 	uint32_t power_state;        /* 0=balanced, 1=turbo, 2=deep_idle */

@@ -172,6 +172,7 @@ kfunc fermi_submit_exec
     jmp .ret
 .sub_tmo:
     mov dword [r12 + USUB_STATUS], -ETIMEDOUT
+    mov rdi, rbx
     call pfifo_recover_nl
     mov eax, -ETIMEDOUT
 .unlk_ebusy:

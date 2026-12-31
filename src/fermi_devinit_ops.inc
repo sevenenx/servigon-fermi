@@ -3,6 +3,33 @@
 ; =============================================================================
 
 SYS_NANOSLEEP   = 35
+SYS_READLINK    = 89
+DI_EX_CONFIG    = 78
+
+; di_check_ring0_live() - refuse live DEVINIT if Ring-0 fermi_bridge is already bound!
+di_check_ring0_live:
+    test r14d, r14d
+    jnz .ok                                  ; --mock test mode: skip host sysfs check
+    mov eax, SYS_READLINK
+    lea rdi, [s_di_pci_drv]
+    lea rsi, [vbios_buf]
+    mov edx, 127
+    syscall
+    cmp rax, 12
+    jl .ok
+    lea r8, [vbios_buf + rax]
+    mov rcx, 0x72625f696d726566              ; "fermi_br" (LE)
+    cmp qword [r8 - 12], rcx
+    jne .ok
+    cmp dword [r8 - 4], 0x65676469           ; "idge" (LE)
+    jne .ok
+    lea rdi, [s_di_r0_clash]
+    call io_eputs
+    mov edi, DI_EX_CONFIG
+    mov eax, SYS_EXIT
+    syscall
+.ok:
+    ret
 
 ; DiCtx struct (72 bytes)
 DI_HAL          = 0

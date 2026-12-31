@@ -22,10 +22,11 @@ def emit_dist_uapi(root: Path) -> list[Path]:
     inc_uapi = (kmod / "fermi_bridge_uapi.inc").read_text(encoding="utf-8")
     inc_out = [
         "; =============================================================================",
-        "; dist/fermi_uapi.inc - Auto-Generated Pure-FASM2 Ring-0 UAPI Contract (v6.1)",
+        "; dist/fermi_uapi.inc - Auto-Generated Pure-FASM2 Ring-0 UAPI Contract (v6.2)",
         "; Include directly in FASM2 consumers (0 hardcoded ioctl numbers or offsets!)",
         "; =============================================================================",
-        "FERMI_BRIDGE_ABI_VER    = 0x00060100",
+        "FERMI_BRIDGE_ABI_VER    = 0x00060200",
+        "FERMI_CAP_SELF_HEAL     = 0x100",
         "FERMI_IOC_INFO          = 0x80584601",
         "FERMI_IOC_ALLOC_DMA     = 0xC0284602",
         "FERMI_IOC_GET_PAGES     = 0xC0184603",

@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 #define FERMI_ABI_V61             0x00060100U
+#define FERMI_ABI_V62             0x00060200U
 
 /* Flags for sgemm_rect_sm21.bin & sgemm_rect4x4_sm21.bin CB0[0x24] */
 #define FERMI_SGEMM_TRANS_B       0x01U  /* NT: B is [N x K] */

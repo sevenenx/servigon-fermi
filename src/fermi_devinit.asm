@@ -34,6 +34,7 @@ _start:
     jb .open_all
     mov r14d, 1
 .open_all:
+    call di_check_ring0_live                 ; refuse DEVINIT if fermi_bridge is already live!
     mov rdi, r12
     mov esi, NV_BAR0_FULL_SIZE
     lea rdx, [hal_ctx]
@@ -162,6 +163,8 @@ segment readable writeable
 
 def_bar0   db '/sys/bus/pci/devices/0000:01:00.0/resource0', 0
 def_vbios  db '/var/lib/fermi-drv/gf108m_vbios.rom', 0
+s_di_pci_drv db '/sys/bus/pci/devices/0000:01:00.0/driver', 0
+s_di_r0_clash db 'fermi-devinit: FATAL: Ring-0 fermi_bridge active; refusing to run DEVINIT on live GPU!', 10, 0
 s_ok       db 'fermi-devinit: PASS 0x2240c=', 0
 s_vram     db ' pbfb_part_mib=', 0
 s_therm    db ' therm_c=', 0
