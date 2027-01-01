@@ -15,7 +15,7 @@ FD_VRAM_PD_PHYS   = 0x00110000
 GF100_PTE_SYS_VOL = 0x0000000500000001
 
 extrn pin_user_pages_fast
-extrn unpin_user_pages
+extrn unpin_user_pages_dirty_lock
 extrn dma_map_page_attrs
 extrn dma_unmap_page_attrs
 extrn mutex_lock

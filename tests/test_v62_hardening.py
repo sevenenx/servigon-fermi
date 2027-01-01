@@ -44,12 +44,17 @@ def check_offline(lines: list[str]) -> None:
     assert b"FATAL: Ring-0 fermi_bridge active; refusing to run DEVINIT" in dev.read_bytes()
     lines.append("[PASS 1/8] fermi-daemon & fermi-devinit fail-closed Ring-0 guard (exit 78 before BAR0)")
 
-    # 2. Self-healing pfifo_recover_nl -> pfifo_heal_pte_ch0_cold + fermi_pm_resume
+    # 2. Self-healing pfifo_recover_nl/resume + ZERO waitqueue stack-UAF + D2H dirty unpin
     rec, heal, res = _fn(dump, "pfifo_recover_nl"), _fn(dump, "pfifo_heal_pte_ch0_cold"), _fn(dump, "fermi_pm_resume")
     assert "pfifo_heal_pte_ch0_cold" in rec and "_dev_warn" in rec
     assert "0x2fdff8" in heal and "fermi_mmu_tlb_flush_ch0" in heal and "0x3000" in heal and "0x3004" in heal
     assert "pfifo_heal_pte_ch0_cold" in res and "0xffffffff" in res
-    lines.append("[PASS 2/8] pfifo_recover_nl & fermi_pm_resume self-heal fence PTE + TLB + Ch0 + _dev_warn")
+    pf_src = (ROOT / "kmod" / "fermi_bridge_pfifo.asm").read_text()
+    assert ".ok_nowait" not in pf_src, "fermi_fence_wait_seq must NEVER bypass finish_wait after init_wait_entry!"
+    after_init = pf_src.split("call PLT.init_wait_entry", 1)[1].split("\n.ok:", 1)[0]
+    assert "jns .fin_ok" in after_init and "jns .ok" not in after_init and "jmp .ok" not in after_init
+    assert "unpin_user_pages_dirty_lock" in _fn(dump, "uptr_unmap_unpin")
+    lines.append("[PASS 2/8] Self-heal PTE/Ch0, ZERO waitqueue stack-UAF (finish_wait) & D2H dirty unpin")
 
     # 3. Cold-boot NV_PFIFO_CH_BASE snapshot in fermi_r0_res_init
     assert "0x3000" in _fn(dump, "fermi_r0_res_init")
@@ -153,8 +158,22 @@ def check_live(lines: list[str]) -> None:
             os.close(fd)
     ctx = lib.fermi_open(None)
     assert ctx and lib.fermi_telem_v1(ctx, buf1) == 0 and buf1[7] == resets_before
+    # Hostile 4: >2ms sync SGEMM loop (40x 512^3) crossing schedule_timeout(2) -> 0 waitqueue UAF / 0 resets
+    lib.fermi_alloc.argtypes, lib.fermi_alloc.restype = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32], ctypes.c_uint64
+    lib.fermi_free.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+    lib.fermi_load_kernel_file.argtypes, lib.fermi_load_kernel_file.restype = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32)], ctypes.c_int
+    lib.fermi_launch.argtypes, lib.fermi_launch.restype = [ctypes.c_void_p, ctypes.c_uint32] + [ctypes.c_uint32]*8 + [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_uint64)], ctypes.c_int
+    coff, gns = ctypes.c_uint32(0), ctypes.c_uint64(0)
+    assert lib.fermi_load_kernel_file(ctx, str(DIST / "sgemm_rect_sm21.bin").encode(), ctypes.byref(coff)) == 0
+    va = lib.fermi_alloc(ctx, 3 * 512 * 512 * 4, 4096, 0)
+    assert va != 0
+    cb0 = struct.pack("<QQQIIIIII", va, va + 1048576, va + 2097152, 512, 512, 512, 0, 0, 0)
+    for _ in range(40):
+        assert lib.fermi_launch(ctx, coff.value, 32, 32, 1, 16, 16, 1, 32, 2048, cb0, len(cb0), 0, ctypes.byref(gns)) == 0
+    lib.fermi_free(ctx, va)
+    assert lib.fermi_telem_v1(ctx, buf1) == 0 and buf1[7] == resets_before
     lib.fermi_close(ctx)
-    lines.append(f"[LIVE PASS 3/3] Non-root -EPERM on BAR0/BAR1 mmap, PRAMIN write & IRQ_CTL (RD32 OK, resets={resets_before})")
+    lines.append(f"[LIVE PASS 3/3] Non-root -EPERM + 40x >2ms sync 512^3 SGEMM waitqueue stress (0 UAF, resets={resets_before})")
 
 
 def main() -> int:

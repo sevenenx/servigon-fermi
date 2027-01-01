@@ -98,7 +98,7 @@ kfunc fermi_fence_wait_seq
     pause
     dec ecx
     jnz .fast
-    lea eax, [r13d - 1]
+    lea eax, [r13 - 1]
     cmp eax, 9999
     jbe .tmo_ok
     mov r13d, 2000
@@ -113,7 +113,7 @@ kfunc fermi_fence_wait_seq
     mov r8, [rsp + 56]
     mov eax, [r8 + 16]
     sub eax, r12d
-    jns .ok_nowait
+    jns .fin_ok                 ; ALWAYS finish_wait() after init_wait_entry (no stack UAF in irq_wq!)
     mov r9, [rbx + FDEV_BAR0]
     cmp dword [rbx + FDEV_IRQ_ARMED], 0
     je .prep
@@ -169,7 +169,6 @@ kfunc fermi_fence_wait_seq
     lea rdi, [rbx + FDEV_IRQ_WQ]
     lea rsi, [rsp]
     call PLT.finish_wait
-.ok_nowait:
 .ok:
     cmp r12, [rbx + FDEV_COMP_SEQ]
     jbe .ok_ret

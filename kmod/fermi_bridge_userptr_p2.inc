@@ -151,7 +151,10 @@ klfunc uptr_unmap_unpin
     jle .done
     mov rdi, [rbx + FDEV_UPTR_PAGES]
     mov esi, r13d
-    call PLT.unpin_user_pages
+    xor edx, edx
+    cmp r14d, K_DMA_FROM_DEV
+    sete dl
+    call PLT.unpin_user_pages_dirty_lock
 .done: pop r15
     pop r14
     pop r13
@@ -159,7 +162,6 @@ klfunc uptr_unmap_unpin
     kret
 kendfunc uptr_unmap_unpin
 
-; long fermi_ioctl_userptr(struct fermi_file_ctx *ctx, void __user *arg)
 kfunc fermi_ioctl_userptr
     push rbx
     push r12
@@ -185,13 +187,10 @@ kfunc fermi_ioctl_userptr
     jnz .efault
     xor eax, eax
     jmp .ret
-.err:
-    movsxd rax, eax
+.err: movsxd rax, eax
     jmp .ret
-.efault:
-    mov rax, -EFAULT
-.ret:
-    add rsp, 48
+.efault: mov rax, -EFAULT
+.ret: add rsp, 48
     pop r12
     pop rbx
     kret

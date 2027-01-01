@@ -16,7 +16,8 @@
 | **`v6.0.2`** | `2026-12-29` (`v6.0.2`, `009017f`) | `57` files (`+585 / -166`) | `0` `.c` / `27` `.asm` (`+34` `.inc`) | `33` | `692` | `15 + 7` | `264,816 B` (`6964e656`) | `+2,120 B` (`pm_idle` + 91 ABI fixes) |
 | **`v6.0.3`** | `2026-12-29` (`v6.0.3`, `cd3c2d5`) | `17` files (`+455 / -377`) | `0` `.c` / `27` `.asm` (`+34` `.inc`) | `33` | `692` | `15 + 7` | `265,624 B` (`ecacc51a`) | `47,245 B` `.text`, `127` funcs, `7,887` insns |
 | **`v6.1.0`** | `2026-12-31` (`v6.1.0`, `22068a5`) | `63` files (HW VBlank, DB-EVO, 4K-SPT DMA, `4×4` SGEMM, `TELEM_V1`, `-EBUSY`) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `714` | **`16 + 8`** | **`275,200 B`** (`88f27d04`) | **`52,105 B` `.text`, `139` funcs** |
-| **`v6.2.0`** | `2026-12-31` (`v6.2.0`) | `38` files (0600 BAR0/1, `CAP_SYS_ADMIN` doors, `exit 78` clash guard, PTE/Ch0 self-heal, S3 resume) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `716` | **`16 + 8`** | **`276,560 B`** (`cff4ce2b`) | **`140` funcs (`0` fastpath BAR0 reads)** |
+| **`v6.2.0`** | `2026-12-31` (`v6.2.0`, `f4d4392`) | `38` files (0600 BAR0/1, `CAP_SYS_ADMIN` doors, `exit 78` clash guard, PTE/Ch0 self-heal, S3 resume) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `716` | **`16 + 8`** | **`276,560 B`** (`cff4ce2b`) | **`140` funcs (`0` fastpath BAR0 reads)** |
+| **`v6.2.1`** | `2027-01-01` (`v6.2.1`) | `6` files (P0 `fermi_fence_wait_seq` waitqueue stack-UAF fix, D2H `unpin_user_pages_dirty_lock`, `40×/200× >2ms` live stress) | `0` `.c` / `29` `.asm` (`+36` `.inc`) | **`34`** | `717` | **`16 + 8`** | **`276,576 B`** (`56c00818`) | **`8.91 µs` sync, `200×19ms` SGEMM `0` resets** |
 
 ---
 
